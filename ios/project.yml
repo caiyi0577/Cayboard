@@ -45,10 +45,6 @@ targets:
       - path: CayboardKeyboard
     dependencies:
       - package: CayboardInputCore
-        product: CayboardInputCore
-      - package: CayboardInputCore
-        product: CayboardNativeBridge
-      - package: CayboardInputCore
         product: CayboardKeyboardExtension
     settings:
       base:
