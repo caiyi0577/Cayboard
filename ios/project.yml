@@ -18,9 +18,6 @@ targets:
     platform: iOS
     sources:
       - path: CayboardHost
-    resources:
-      - path: build/bundle-resources/CayboardNineKeyResources.zip
-      - path: build/bundle-resources/bundle.revision
     dependencies:
       - package: CayboardInputCore
         product: CayboardInputCore
@@ -38,6 +35,15 @@ targets:
         CODE_SIGN_ENTITLEMENTS: Cayboard.entitlements
         CODE_SIGNING_ALLOWED: YES
         SWIFT_EMIT_LOC_STRINGS: YES
+    postBuildScripts:
+      - name: Bundle offline nine-key resources
+        basedOnDependencyAnalysis: false
+        script: |
+          set -eu
+          resources="${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}"
+          mkdir -p "$resources"
+          cp "$SRCROOT/build/bundle-resources/CayboardNineKeyResources.zip" "$resources/"
+          cp "$SRCROOT/build/bundle-resources/bundle.revision" "$resources/"
   CayboardKeyboard:
     type: app-extension
     platform: iOS

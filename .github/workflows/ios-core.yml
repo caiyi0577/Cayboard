@@ -163,7 +163,8 @@ jobs:
               assert app["CFBundleIdentifier"] == "com.cayboard.ios"
               assert keyboard["CFBundleIdentifier"] == "com.cayboard.ios.keyboard"
               assert keyboard["NSExtension"]["NSExtensionPointIdentifier"] == "com.apple.keyboard-service"
-              assert any(name.endswith("/CayboardNineKeyResources.zip") for name in names)
+              assert "Payload/Cayboard.app/CayboardNineKeyResources.zip" in names
+              assert "Payload/Cayboard.app/bundle.revision" in names
           PY
 
       - name: Upload device IPA and archive
