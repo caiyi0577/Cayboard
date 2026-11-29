@@ -19,8 +19,8 @@ targets:
     sources:
       - path: CayboardHost
     resources:
-      - path: ../app/build/generated/ios-nine-key-resources/CayboardNineKeyResources.zip
-      - path: ../app/build/generated/ios-nine-key-resources/bundle.revision
+      - path: build/bundle-resources/CayboardNineKeyResources.zip
+      - path: build/bundle-resources/bundle.revision
     dependencies:
       - package: CayboardInputCore
         product: CayboardInputCore

@@ -108,6 +108,11 @@ xcodebuild -create-xcframework \
   -output "$XCFRAMEWORK_OUTPUT"
 
 (cd "$ROOT" && bash ./gradlew :app:prepareIosNineKeyResources --no-daemon)
+mkdir -p "$IOS_DIR/build/bundle-resources"
+cp "$ROOT/app/build/generated/ios-nine-key-resources/CayboardNineKeyResources.zip" \
+  "$IOS_DIR/build/bundle-resources/CayboardNineKeyResources.zip"
+cp "$ROOT/app/build/generated/ios-nine-key-resources/bundle.revision" \
+  "$IOS_DIR/build/bundle-resources/bundle.revision"
 (cd "$IOS_DIR" && xcodegen generate --spec project.yml)
 (cd "$IOS_DIR/CayboardInputCore" && swift test)
 
