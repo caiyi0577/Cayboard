@@ -8,18 +8,20 @@ endif()
 target_include_directories(rime-static PRIVATE "${CMAKE_SOURCE_DIR}/librime-t9/src")
 target_include_directories(rime-static PRIVATE "${CMAKE_SOURCE_DIR}/librime-octagram/src")
 # OctagramT9.patch includes t9_lookup_trace.h (work counters, empty outside the host replay).
-target_include_directories(rime-octagram-objs PRIVATE "${CMAKE_SOURCE_DIR}/librime-t9/src")
-# CyLM decoder (cylm/cylm.cpp, also built alone as libcylm.so): used only when a schema names its files.
-target_include_directories(rime-static PRIVATE "${CMAKE_SOURCE_DIR}/cylm")
-target_sources(rime-static PRIVATE "${CMAKE_SOURCE_DIR}/cylm/cylm.cpp")
+if(TARGET rime-octagram-objs)
+  target_include_directories(rime-octagram-objs PRIVATE "${CMAKE_SOURCE_DIR}/librime-t9/src")
+endif()
+# CyLM decoder is Android-only; the Apple build uses the bundled dictionary fallback.
 target_include_directories(rime-static PRIVATE "${CMAKE_SOURCE_DIR}/cayboard_decoder")
 target_sources(rime-static PRIVATE "${CMAKE_SOURCE_DIR}/cayboard_decoder/t9_script_options.cc"
                "${CMAKE_SOURCE_DIR}/cayboard_decoder/t9_cylm_sentence.cc"
                "${CMAKE_SOURCE_DIR}/cayboard_decoder/t9_sentence_rescore.cc"
                "${CMAKE_SOURCE_DIR}/cayboard_decoder/t9_joint_decoder.cc")
 # Source properties are per directory: set it where rime-static is defined, or main() gets linked in.
-set_source_files_properties("${CMAKE_SOURCE_DIR}/cylm/cylm.cpp" TARGET_DIRECTORY rime-static PROPERTIES COMPILE_DEFINITIONS "CYLM_LIBRARY;CYLM_ORT"
-  # OrtStatus results of option setters are ignored on purpose in cylm.cpp; the NDK build treats that as an error.
-  COMPILE_OPTIONS "-Wno-unused-result")
-# The reranker uses the onnxruntime C API; rime-static links onnxruntime already (jni CMakeLists).
-target_include_directories(rime-static PRIVATE "${CMAKE_SOURCE_DIR}/onnxruntime/include")
+if(ANDROID)
+  target_include_directories(rime-static PRIVATE "${CMAKE_SOURCE_DIR}/cylm")
+  target_sources(rime-static PRIVATE "${CMAKE_SOURCE_DIR}/cylm/cylm.cpp")
+  set_source_files_properties("${CMAKE_SOURCE_DIR}/cylm/cylm.cpp" TARGET_DIRECTORY rime-static PROPERTIES COMPILE_DEFINITIONS "CYLM_LIBRARY;CYLM_ORT"
+    COMPILE_OPTIONS "-Wno-unused-result")
+  target_include_directories(rime-static PRIVATE "${CMAKE_SOURCE_DIR}/onnxruntime/include")
+endif()

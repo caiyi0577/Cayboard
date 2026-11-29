@@ -752,3 +752,7 @@ std::vector<std::string> HiddenCandidates() {
   return std::vector<std::string>(hidden.begin(), hidden.end());
 }
 }
+
+extern "C" void rime_cayboard_candidate_policy_initialize(const char* user_data_dir) {
+  cayboard::InitializeCandidatePolicy(user_data_dir ? user_data_dir : "");
+}

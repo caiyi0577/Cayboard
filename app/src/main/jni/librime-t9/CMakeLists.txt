@@ -18,6 +18,13 @@ endif()
 # 让 CMake 在源文件新增/删除时自动重新配置。
 file(GLOB RIME_T9_SRC CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/*.cc)
 
+# The neural T9 sentence reranker is part of the Android model package. Apple builds
+# use a no-op implementation and keep the same decoder with dictionary weights.
+if(APPLE)
+  list(FILTER RIME_T9_SRC EXCLUDE REGEX "t9_sentence_scorer(_stub)?\\.cc$")
+  list(APPEND RIME_T9_SRC "${CMAKE_CURRENT_SOURCE_DIR}/src/t9_sentence_scorer_stub.cc")
+endif()
+
 # rime-t9-objs：完整插件构建（需要 RIME 引擎头文件）
 # 作为 librime plugin 子项目构建时编译；独立测试构建时跳过（无 RIME 头文件）
 if(NOT T9_BUILD_TESTS)

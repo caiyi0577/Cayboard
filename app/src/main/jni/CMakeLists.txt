@@ -98,8 +98,61 @@ set(Marisa_INCLUDE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/librime/deps/marisa-trie/in
 set(Marisa_LIBRARY marisa CACHE STRING "" FORCE)
 set(Marisa_STATIC TRUE CACHE BOOL "" FORCE)
 set(LIBMARISA marisa)
-option(USE_SYSTEM_MARISA "" ON)
+option(USE_SYSTEM_MARISA "" OFF)
 
+if(APPLE)
+  set(CAYBOARD_USE_PREBUILT_OPENCC_DATA ON CACHE BOOL "Use bundled OpenCC tables for Apple builds" FORCE)
+  set(OPENCC_ENABLE_INSTALL OFF CACHE BOOL "" FORCE)
+  set(USE_SYSTEM_MARISA ON CACHE BOOL "Use the Rime Marisa target" FORCE)
+  set(LIBMARISA "marisa" CACHE FILEPATH "Use the Rime Marisa target" FORCE)
+  set(BUILD_DOCUMENTATION OFF CACHE BOOL "" FORCE)
+  set(ENABLE_GTEST OFF CACHE BOOL "" FORCE)
+  set(ENABLE_BENCHMARK OFF CACHE BOOL "" FORCE)
+  set(USE_SYSTEM_GTEST OFF CACHE BOOL "" FORCE)
+  set(USE_SYSTEM_GOOGLE_BENCHMARK OFF CACHE BOOL "" FORCE)
+  set(BUILD_TESTING OFF CACHE BOOL "" FORCE)
+  include(CayboardPatches)
+  set(CAYBOARD_OPENCC_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/librime/deps/opencc")
+  foreach(_file CMakeLists.txt src/CMakeLists.txt)
+    set(_path "${CAYBOARD_OPENCC_ROOT}/${_file}")
+    file(READ "${_path}" _content)
+    if(NOT _content MATCHES "CAYBOARD_USE_PREBUILT_OPENCC_DATA")
+      if(_file STREQUAL "CMakeLists.txt")
+        set(_needle "add_subdirectory(data)")
+        set(_replacement "if(NOT CAYBOARD_USE_PREBUILT_OPENCC_DATA)\n  add_subdirectory(data)\nendif()")
+      else()
+        set(_needle "add_subdirectory(tools)")
+        set(_replacement "if(NOT CAYBOARD_USE_PREBUILT_OPENCC_DATA)\n  add_subdirectory(tools)\nendif()")
+      endif()
+      string(FIND "${_content}" "${_needle}" _position)
+      if(_position EQUAL -1)
+        message(FATAL_ERROR "Cannot exclude host-generated OpenCC data in ${_path}")
+      endif()
+      string(REPLACE "${_needle}" "${_replacement}" _content "${_content}")
+      file(WRITE "${_path}" "${_content}")
+    endif()
+  endforeach()
+
+  set(_opencc_source "${CMAKE_CURRENT_SOURCE_DIR}/librime/src/rime/gear/opencc.cc")
+  file(READ "${_opencc_source}" _opencc_content)
+  if(_opencc_content MATCHES "CAYBOARD_IOS_RESOURCE_PROVIDER" AND
+      NOT _opencc_content MATCHES "#define CAYBOARD_IOS_RESOURCE_PROVIDER")
+    message(FATAL_ERROR "CAYBOARD_IOS_RESOURCE_PROVIDER guard is incomplete")
+  endif()
+  if(NOT _opencc_content MATCHES "CAYBOARD_IOS_RESOURCE_PROVIDER")
+    set(_opencc_include "#include <rime/gear/opencc.h>\n")
+    set(_opencc_include_apple "#include <rime/gear/opencc.h>\n#if defined(CAYBOARD_IOS_BUILD)\n#define CAYBOARD_IOS_RESOURCE_PROVIDER\n#include <rime/deployer.h>\n#include <rime/service.h>\n#include <opencc/ResourceProvider.hpp>\n#include <memory>\n#include <vector>\n#endif\n")
+    string(REPLACE "${_opencc_include}" "${_opencc_include_apple}" _opencc_content "${_opencc_content}")
+    set(_opencc_load "converter_ = config.NewFromFile(config_path_.u8string());")
+    set(_opencc_load_apple "#if defined(CAYBOARD_IOS_BUILD)\n    const std::filesystem::path config_path = config_path_;\n    const path resource_directory =\n        Service::instance().deployer().shared_data_dir / \"opencc\";\n    auto provider = std::make_shared<opencc::FilesystemResourceProvider>(\n        std::vector<std::string>{resource_directory.u8string()});\n    converter_ = config.NewFromFile(config_path.filename().u8string(), provider);\n#else\n    converter_ = config.NewFromFile(config_path_.u8string());\n#endif")
+    string(REPLACE "${_opencc_load}" "${_opencc_load_apple}" _opencc_content "${_opencc_content}")
+    if(NOT _opencc_content MATCHES "CAYBOARD_IOS_RESOURCE_PROVIDER" OR
+        NOT _opencc_content MATCHES "resource_directory")
+      message(FATAL_ERROR "Cannot adapt OpenCC resources for the iOS App Group")
+    endif()
+    file(WRITE "${_opencc_source}" "${_opencc_content}")
+  endif()
+endif()
 add_subdirectory(librime/deps/opencc)
 include(OpenccWorkarounds)
 
@@ -129,6 +182,7 @@ include_directories(
     "${CMAKE_SOURCE_DIR}/boost/libs/throw_exception/include"
     "${CMAKE_SOURCE_DIR}/boost/libs/static_assert/include"
     "${CMAKE_SOURCE_DIR}/boost/libs/mpl/include"
+    "${CMAKE_SOURCE_DIR}/boost/libs/type_index/include"
     "${CMAKE_SOURCE_DIR}/boost/libs/preprocessor/include"
     "${CMAKE_SOURCE_DIR}/boost/libs/vmd/include"
     "${CMAKE_SOURCE_DIR}/boost/libs/type_traits/include"
@@ -143,6 +197,7 @@ include_directories(
     "${CMAKE_SOURCE_DIR}/boost/libs/predef/include"
     "${CMAKE_SOURCE_DIR}/boost/libs/io/include"
     "${CMAKE_SOURCE_DIR}/boost/libs/lexical_cast/include"
+    "${CMAKE_SOURCE_DIR}/boost/libs/regex/include"
     "${CMAKE_SOURCE_DIR}/boost/libs/numeric/conversion/include"
     "${CMAKE_SOURCE_DIR}/boost/libs/spirit/include"
     "${CMAKE_SOURCE_DIR}/boost/libs/serialization/include"
@@ -161,12 +216,118 @@ include_directories(
     "${CMAKE_SOURCE_DIR}/boost/libs/concept_check/include"
 )
 
+if(APPLE)
+  add_compile_definitions(CAYBOARD_IOS_BUILD=1)
+  set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+  set(BUILD_SEPARATE_LIBS OFF CACHE BOOL "" FORCE)
+  set(BUILD_MERGED_PLUGINS ON CACHE BOOL "" FORCE)
+  set(BUILD_STATIC ON CACHE BOOL "" FORCE)
+  set(ENABLE_THREADING ON CACHE BOOL "" FORCE)
+  set(ENABLE_TIMESTAMP OFF CACHE BOOL "" FORCE)
+  set(BUILD_TOOLS OFF CACHE BOOL "" FORCE)
+  set(BUILD_TEST OFF CACHE BOOL "" FORCE)
+  set(BUILD_DATA ON CACHE BOOL "" FORCE)
+  set(LEVELDB_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+  set(LEVELDB_BUILD_BENCHMARKS OFF CACHE BOOL "" FORCE)
+  set(LEVELDB_INSTALL OFF CACHE BOOL "" FORCE)
+  set(SNAPPY_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+  set(SNAPPY_BUILD_BENCHMARKS OFF CACHE BOOL "" FORCE)
+  set(SNAPPY_INSTALL OFF CACHE BOOL "" FORCE)
+  set(BUILD_TESTING OFF CACHE BOOL "" FORCE)
+  set(YAML_CPP_BUILD_CONTRIB OFF CACHE BOOL "" FORCE)
+  set(WITH_TLS OFF CACHE BOOL "" FORCE)
+  set(WITH_SYMBOLIZE OFF CACHE BOOL "" FORCE)
+endif()
+
 include(CayboardNativeEngine)
 
-# 编译 JNI 库
-add_subdirectory(cayboard_jni)
+# Android system IME bridge and Apple Swift-facing static engine share the same
+# Rime/T9 decoder but keep their platform entry points separate.
+if(ANDROID)
+  add_subdirectory(cayboard_jni)
+elseif(APPLE)
+  add_library(cayboard_ime_core STATIC
+      ${CMAKE_SOURCE_DIR}/../../../../ios/NativeBridge/cayboard_native_engine.cc
+  )
+  set_target_properties(cayboard_ime_core PROPERTIES
+      POSITION_INDEPENDENT_CODE ON
+  )
+  target_include_directories(cayboard_ime_core PRIVATE
+      ${CMAKE_SOURCE_DIR}/../../../../ios/CayboardInputCore/Sources/CayboardNativeABI/include
+      ${CMAKE_SOURCE_DIR}/cayboard_jni
+      ${CMAKE_SOURCE_DIR}/librime/deps/marisa-trie/include
+      ${CMAKE_SOURCE_DIR}/librime/include
+      ${CMAKE_SOURCE_DIR}/librime/src
+      ${CMAKE_SOURCE_DIR}/librime/deps/glog/src
+      ${CMAKE_BINARY_DIR}/librime/deps/glog
+      ${CMAKE_BINARY_DIR}/librime/src
+      ${CMAKE_SOURCE_DIR}/librime-lua-deps/lua5.4
+      ${CMAKE_SOURCE_DIR}/librime-t9/src
+      ${CMAKE_SOURCE_DIR}/librime/deps/opencc/data
+      ${CMAKE_SOURCE_DIR}/librime/deps/opencc/src
+      ${CMAKE_SOURCE_DIR}/librime/deps/opencc/deps/darts-clone-0.32h/include
+      ${CMAKE_BINARY_DIR}/librime/deps/opencc/src
+      ${CMAKE_BINARY_DIR}/librime/deps/opencc/src/opencc
+      ${CMAKE_BINARY_DIR}/include
+      ${CMAKE_BINARY_DIR}/include/opencc
+      ${CMAKE_SOURCE_DIR}/librime/deps/opencc/src
+  )
+  target_include_directories(rime-static PRIVATE
+      ${CMAKE_SOURCE_DIR}/librime-lua-deps/lua5.4)
+  set_target_properties(marisa PROPERTIES POSITION_INDEPENDENT_CODE ON)
+  target_include_directories(libopencc PUBLIC "${CMAKE_BINARY_DIR}/include/opencc")
+  target_include_directories(libopencc PUBLIC "${CMAKE_SOURCE_DIR}/librime/deps/marisa-trie/include")
+  target_link_libraries(libopencc PUBLIC marisa)
+  target_include_directories(cayboard_ime_core PRIVATE
+      ${CMAKE_SOURCE_DIR}/boost/libs/regex/include)
+  target_include_directories(rime-static PRIVATE
+      ${CMAKE_SOURCE_DIR}/boost/libs/regex/include)
+  target_include_directories(rime-lua-objs PRIVATE
+      ${CMAKE_SOURCE_DIR}/boost/libs/regex/include)
+  target_compile_definitions(rime-static PRIVATE BOOST_REGEX_NO_LIB=1 BOOST_REGEX_NO_EXTERNAL_TEMPLATES=1)
+  target_compile_definitions(rime-lua-objs PRIVATE BOOST_REGEX_NO_LIB=1 BOOST_REGEX_NO_EXTERNAL_TEMPLATES=1)
+  target_compile_definitions(cayboard_ime_core PRIVATE BOOST_REGEX_NO_LIB=1 BOOST_REGEX_NO_EXTERNAL_TEMPLATES=1)
+  target_compile_options(cayboard_ime_core PRIVATE
+      "-include" "${CMAKE_SOURCE_DIR}/librime/include/utf8.h"
+  )
+  target_compile_definitions(cayboard_ime_core PRIVATE
+      GLOG_EXPORT=
+      GLOG_NO_EXPORT=
+      "GLOG_DEPRECATED=__attribute__((deprecated))"
+      RIME_STATIC
+      Opencc_BUILT_AS_STATIC
+      CAYBOARD_IOS_BUILD=1
+  )
+  set_target_properties(rime-lua-objs PROPERTIES POSITION_INDEPENDENT_CODE ON)
+  set_target_properties(glog yaml-cpp leveldb marisa libopencc snappy rime-static
+      PROPERTIES POSITION_INDEPENDENT_CODE ON)
+  set_target_properties(rime-octagram-objs rime-predict-objs rime-t9-objs rime-lua-objs
+      PROPERTIES POSITION_INDEPENDENT_CODE ON)
+  target_link_libraries(cayboard_ime_core PRIVATE
+      rime-static glog yaml-cpp leveldb marisa libopencc snappy Boost::regex Iconv::Iconv)
+  target_link_libraries(rime-static PUBLIC glog yaml-cpp leveldb marisa libopencc snappy Boost::regex)
+  target_compile_definitions(rime-static PRIVATE
+      RIME_STATIC BOOST_REGEX_NO_LIB=1 BOOST_REGEX_NO_EXTERNAL_TEMPLATES=1 Opencc_BUILT_AS_STATIC)
+  target_include_directories(rime-static PRIVATE ${CMAKE_BINARY_DIR}/include/opencc)
+  set_target_properties(rime-static PROPERTIES ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
+  foreach(target glog yaml-cpp leveldb marisa libopencc snappy)
+    set_target_properties(${target} PROPERTIES ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
+  endforeach()
+  set_target_properties(cayboard_ime_core PROPERTIES OUTPUT_NAME CayboardNativeEngine)
+  file(GENERATE
+      OUTPUT "${CMAKE_BINARY_DIR}/cayboard-archive-inputs.txt"
+      CONTENT "$<TARGET_FILE:cayboard_ime_core>\n$<TARGET_FILE:rime-static>\n$<TARGET_FILE:glog>\n$<TARGET_FILE:yaml-cpp>\n$<TARGET_FILE:leveldb>\n$<TARGET_FILE:marisa>\n$<TARGET_FILE:libopencc>\n$<TARGET_FILE:snappy>\n"
+  )
+  set(CAYBOARD_IOS_NATIVE_ARCHIVE "${CMAKE_BINARY_DIR}/libCayboardNativeEngine.a")
+  add_library(CayboardNativeEngine INTERFACE)
+  target_link_libraries(CayboardNativeEngine INTERFACE cayboard_ime_core Iconv::Iconv)
+  set(CAYBOARD_APPLE_ENGINE_TARGET cayboard_ime_core)
+else()
+  set(CAYBOARD_APPLE_ENGINE_TARGET cayboard_jni)
+endif()
 
-# ONNX Runtime JNI 库
+# ONNX Runtime is an Android-only dependency. The iOS decoder uses Rime's dictionary fallback.
+if(ANDROID)
 set(ONNXRUNTIME_DIR "${CMAKE_SOURCE_DIR}/onnxruntime")
 
 add_library(onnxruntime SHARED IMPORTED)
@@ -236,6 +397,7 @@ target_link_libraries(cylm onnxruntime)
 target_compile_features(cylm PRIVATE cxx_std_17)
 target_compile_options(cylm PRIVATE -O2 -Wno-unused-result)
 target_link_options(cylm PRIVATE "-Wl,-z,max-page-size=16384")
+endif()
 
 # CPU 测速（CpuBenchmark.kt）：一段固定计算，给性能档位用。Debug 也固定 -O2，和正式包量出同样的数。
 

@@ -38,6 +38,18 @@ void T9DigitUserDict::SetFilePath(const std::string& path) {
   }
 }
 
+bool T9DigitUserDict::ChangeFilePath(const std::string& path) {
+  auto& self = Instance();
+  if (self.db_ && self.db_->loaded()) self.Compact();
+  if (self.db_ && self.db_->loaded()) self.db_->Close();
+  delete self.db_;
+  self.db_ = nullptr;
+  self.loaded_ = false;
+  self.core_.Reset();
+  SetFilePath(path);
+  return self.loaded_ && self.db_ && self.db_->loaded();
+}
+
 bool T9DigitUserDict::OpenDb(const std::string& path) {
   if (db_)
     return true;
@@ -141,6 +153,14 @@ void T9DigitUserDict::Compact() {
 // static
 void T9DigitUserDict::CompactDb() {
   Instance().Compact();
+}
+
+void T9DigitUserDict::ReleaseDb() {
+  auto& self = Instance();
+  if (self.db_ && self.db_->loaded()) self.db_->Close();
+  delete self.db_;
+  self.db_ = nullptr;
+  self.loaded_ = false;
 }
 
 std::vector<T9DigitUserDictCore::Entry> T9DigitUserDict::Lookup(

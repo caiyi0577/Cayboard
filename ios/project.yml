@@ -1,0 +1,69 @@
+name: Cayboard
+options:
+  bundleIdPrefix: com.cayboard
+  deploymentTarget:
+    iOS: "15.0"
+  createIntermediateGroups: true
+packages:
+  CayboardInputCore:
+    path: CayboardInputCore
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    CODE_SIGN_STYLE: Automatic
+    DEVELOPMENT_TEAM: ""
+targets:
+  Cayboard:
+    type: application
+    platform: iOS
+    sources:
+      - path: CayboardHost
+    resources:
+      - path: ../app/build/generated/ios-nine-key-resources/CayboardNineKeyResources.zip
+      - path: ../app/build/generated/ios-nine-key-resources/bundle.revision
+    dependencies:
+      - package: CayboardInputCore
+        product: CayboardInputCore
+      - package: CayboardInputCore
+        product: CayboardNativeBridge
+      - package: CayboardInputCore
+        product: CayboardKeyboardExtension
+      - target: CayboardKeyboard
+        embed: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.cayboard.ios
+        INFOPLIST_FILE: Cayboard-Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        CODE_SIGN_ENTITLEMENTS: Cayboard.entitlements
+        CODE_SIGNING_ALLOWED: YES
+        SWIFT_EMIT_LOC_STRINGS: YES
+  CayboardKeyboard:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: CayboardKeyboard
+    dependencies:
+      - package: CayboardInputCore
+        product: CayboardInputCore
+      - package: CayboardInputCore
+        product: CayboardNativeBridge
+      - package: CayboardInputCore
+        product: CayboardKeyboardExtension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.cayboard.ios.keyboard
+        INFOPLIST_FILE: CayboardKeyboard-Info.plist
+        CODE_SIGN_ENTITLEMENTS: CayboardKeyboard.entitlements
+        GENERATE_INFOPLIST_FILE: NO
+        CODE_SIGNING_ALLOWED: YES
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
+    scheme:
+      testTargets: []
+schemes:
+  Cayboard:
+    build:
+      targets:
+        Cayboard: all
+        CayboardKeyboard: all

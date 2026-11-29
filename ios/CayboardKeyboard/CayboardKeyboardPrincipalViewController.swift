@@ -1,0 +1,5 @@
+import CayboardKeyboardExtension
+import UIKit
+
+@objc(CayboardKeyboardPrincipalViewController)
+final class CayboardKeyboardPrincipalViewController: KeyboardViewController {}

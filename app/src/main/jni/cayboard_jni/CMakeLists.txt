@@ -8,6 +8,11 @@ add_library(cayboard_jni SHARED
     basic_particle_choices.cc
 )
 
+add_library(cayboard_native_engine STATIC
+    ${CMAKE_SOURCE_DIR}/../../../../ios/NativeBridge/cayboard_native_engine.cc
+)
+set_target_properties(cayboard_native_engine PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
 # 日志开关：Debug 构建保留 verbose 日志（支持运行时切换），
 # Release 构建编译期消除，避免高频日志的格式化和 logcat IPC 开销。
 if(CMAKE_BUILD_TYPE STREQUAL "Debug")
@@ -20,14 +25,37 @@ endif()
 target_include_directories(cayboard_jni PRIVATE
     ${CMAKE_SOURCE_DIR}/librime/include
     ${CMAKE_SOURCE_DIR}/librime/src
+    ${CMAKE_SOURCE_DIR}/librime/deps/glog/src
+    ${CMAKE_SOURCE_DIR}/librime/deps/marisa-trie/include
+    ${CMAKE_BINARY_DIR}/librime/deps/glog
     ${CMAKE_BINARY_DIR}/librime/src
     ${CMAKE_SOURCE_DIR}/librime-t9/src
+)
+
+target_include_directories(cayboard_native_engine PRIVATE
+    ${CMAKE_SOURCE_DIR}/../../../../ios/CayboardInputCore/Sources/CayboardNativeABI/include
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${CMAKE_SOURCE_DIR}/librime/include
+    ${CMAKE_SOURCE_DIR}/librime/src
+    ${CMAKE_SOURCE_DIR}/librime/deps/glog/src
+    ${CMAKE_SOURCE_DIR}/librime/deps/marisa-trie/include
+    ${CMAKE_BINARY_DIR}/librime/deps/glog
+    ${CMAKE_BINARY_DIR}/librime/src
+    ${CMAKE_SOURCE_DIR}/librime-t9/src
+)
+
+target_compile_definitions(cayboard_native_engine PRIVATE
+    CAYBOARD_NATIVE_ENGINE_ANDROID=1
+    GLOG_EXPORT=
+    GLOG_NO_EXPORT=
+    "GLOG_DEPRECATED=__attribute__((deprecated))"
 )
 
 # 链接 librime 和其他依赖库
 target_link_libraries(cayboard_jni
     -Wl,--whole-archive
     rime-static
+    cayboard_native_engine
     -Wl,--no-whole-archive
     log
 )

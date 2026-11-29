@@ -68,20 +68,6 @@ static volatile bool g_cayboard_jni_verbose_logging = false;
 #define LOGD(...) ((void)0)
 #endif
 
-extern void rime_require_module_lua();
-extern void rime_require_module_octagram();
-extern void rime_require_module_predict();
-extern void rime_require_module_t9();
-extern void rime_require_module_cayboard_azookey();
-
-static void declare_engine_module_dependencies() {
-  rime_require_module_lua();
-  rime_require_module_octagram();
-  rime_require_module_predict();
-  rime_require_module_t9();
-  rime_require_module_cayboard_azookey();
-}
-
 struct ProcessResult {
     bool processed = false;
     std::string committedText;
@@ -129,8 +115,6 @@ public:
             return;
         }
 
-        declare_engine_module_dependencies();
-
         user_data_dir_ = user_data_dir;
         shared_data_dir_ = shared_data_dir;
 
@@ -153,7 +137,7 @@ public:
         LOGI("Input engine setup completed");
         
         engine_api->initialize(&traits);
-        cayboard::InitializeCandidatePolicy(user_data_dir_);
+        rime_cayboard_candidate_policy_initialize(user_data_dir_.c_str());
         LOGI("Input engine initialization completed");
         initialized_ = true;
         

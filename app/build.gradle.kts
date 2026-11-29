@@ -21,6 +21,7 @@ apply(from = "build-logic/tasks-stroke.gradle.kts")
 apply(from = "build-logic/tasks-cangjie.gradle.kts")
 apply(from = "build-logic/tasks-t9-grammar.gradle.kts")
 apply(from = "build-logic/tasks-input-manifest.gradle.kts")
+apply(from = "build-logic/tasks-ios-resources.gradle.kts")
 
 // 加载签名配置
 val keystorePropertiesFile = rootProject.file("app/keystore.properties")

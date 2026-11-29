@@ -1,0 +1,4 @@
+build/
+Cayboard.xcodeproj/
+CayboardInputCore/Artifacts/
+.swiftpm/

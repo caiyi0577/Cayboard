@@ -596,6 +596,22 @@ bool T9Processor::SelectCandidate(const std::string& candidate_pinyin,
     return full_commit;
 }
 
+bool T9Processor::MemorizeExternalCandidate(const std::string& text,
+                                             const std::string& pinyin) {
+    if (text.empty() || pinyin.empty() || !user_dict_ || !user_dict_->loaded() || user_dict_->readonly())
+        return false;
+    rime::DictEntry entry;
+    entry.text = text;
+    std::istringstream syllables(pinyin);
+    std::string syllable;
+    while (syllables >> syllable) {
+        const auto id = ResolveSyllableViaPrism(syllable);
+        if (!id) return false;
+        entry.code.push_back(*id);
+    }
+    return !entry.code.empty() && user_dict_->UpdateEntry(entry, 1);
+}
+
 // ════════════════════════════════════════
 // MemorizeEntry / ForgetEntry — 用户词典调频（Kotlin 上屏路径为唯一真相源）
 // ════════════════════════════════════════

@@ -63,6 +63,8 @@ public:
     bool SelectCandidate(const std::string& candidate_pinyin,
                          const std::string& candidate_text,
                          int candidate_text_length);
+    // Learn a complete T9 candidate that was selected from Cayboard's remembered-choice layer.
+    bool MemorizeExternalCandidate(const std::string& text, const std::string& pinyin);
 
     // ── 用户词典调频（Kotlin 上屏路径为唯一真相源）──
     // 调频文本与拼音由 Kotlin 在 full commit（含 partial 拼接）时传入，

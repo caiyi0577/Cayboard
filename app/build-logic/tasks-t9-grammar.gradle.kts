@@ -4,8 +4,8 @@ import java.security.MessageDigest
 
 // Immutable release asset ID, with content verification even if upstream removes
 // or replaces the LTS tag. Data: amzxyz/RIME-LMDG, CC-BY-4.0, unmodified.
-val grammarSha = "873cbbb359fcf4df8b200183683ddc8be7b321eac4c864f8d2c7fc3136d4279f"
-val grammarAsset = "602588267"
+val grammarSha = "e9ddd501b7d536bc5ea1346f8f900ae49a719a05be349e0a17cb27e717143ca5"
+val grammarAsset = "763629573"
 val grammarName = "wanxiang-lts-zh-hans.gram"
 val grammarOutput = layout.buildDirectory.dir("generated/t9-grammar/cayboard_chinese")
 val prepareT9Grammar by tasks.registering {
