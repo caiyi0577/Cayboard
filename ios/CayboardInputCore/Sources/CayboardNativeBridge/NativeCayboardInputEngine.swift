@@ -105,29 +105,29 @@ public final class NativeCayboardInputEngine: CayboardInputEngine, @unchecked Se
     public func apply(_ command: InputEngineCommand, editorContext: InputEditorContext) async throws -> InputEngineUpdate {
         try await onQueue { engine in
             if case let .selectCandidate(selection) = command {
-                switch try commitLocked(engine, selection, editorContext) {
+                switch try self.commitLocked(engine, selection, editorContext) {
                 case let .complete(text, learning):
-                    return InputEngineUpdate(composition: emptyComposition(decoderID: learning.decoderID),
+                    return InputEngineUpdate(composition: self.emptyComposition(decoderID: learning.decoderID),
                                              committedText: text, candidateLearningEvent: learning)
                 case let .accepted(text):
-                    return InputEngineUpdate(composition: snapshot(engine).composition, committedText: text)
+                    return InputEngineUpdate(composition: self.snapshot(engine).composition, committedText: text)
                 case let .partial(update): return update
                 case .rejected: throw NativeCayboardInputEngineError.commandFailed("Candidate selection rejected")
                 }
             }
 
             if case let .learnCandidate(event) = command {
-                try learnCandidateLocked(engine, event)
-                return snapshot(engine)
+                try self.learnCandidateLocked(engine, event)
+                return self.snapshot(engine)
             }
 
-            let update = try applyLocked(engine, command, editorContext)
+            let update = try self.applyLocked(engine, command, editorContext)
             return update
         }
     }
 
     public func commit(_ candidate: CandidateSelection, editorContext: InputEditorContext) async throws -> CandidateCommitResult {
-        try await onQueue { engine in try commitLocked(engine, candidate, editorContext) }
+        try await onQueue { engine in try self.commitLocked(engine, candidate, editorContext) }
     }
 
     private func onQueue<T: Sendable>(
