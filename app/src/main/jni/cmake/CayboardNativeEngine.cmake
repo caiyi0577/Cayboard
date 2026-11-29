@@ -175,6 +175,7 @@ endif()
 
 if(APPLE)
   target_compile_definitions(rime-lua-objs PRIVATE BOOST_REGEX_NO_LIB=1)
+  target_compile_definitions(rime-lua-objs PRIVATE LUA_USE_IOS=1)
 endif()
 target_compile_options(
   rime-static PRIVATE "-ffile-prefix-map=${CMAKE_SOURCE_DIR}=." "-Wno-error=deprecated-declarations")
