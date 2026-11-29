@@ -2,15 +2,15 @@ import java.net.HttpURLConnection
 import java.net.URI
 import java.security.MessageDigest
 
-// Immutable release asset ID, with content verification even if upstream removes
-// or replaces the LTS tag. Data: amzxyz/rime-wanxiang-data, CC-BY-4.0, unmodified.
+// Pin the release content by digest so a moved or replaced tag cannot change the build.
+// Data: amzxyz/rime-wanxiang-data, CC-BY-4.0, unmodified.
 val grammarSha = "e9ddd501b7d536bc5ea1346f8f900ae49a719a05be349e0a17cb27e717143ca5"
-val grammarAsset = "763629573"
+val grammarUrl = "https://github.com/amzxyz/rime-wanxiang-data/releases/download/LTS/wanxiang-lts-zh-hans.gram"
 val grammarName = "wanxiang-lts-zh-hans.gram"
 val grammarOutput = layout.buildDirectory.dir("generated/t9-grammar/cayboard_chinese")
 val prepareT9Grammar by tasks.registering {
     inputs.property("sha256", grammarSha)
-    inputs.property("asset", grammarAsset)
+    inputs.property("url", grammarUrl)
     outputs.dir(grammarOutput)
     doLast {
         fun sha(file: File): String {
@@ -30,13 +30,17 @@ val prepareT9Grammar by tasks.registering {
             check(!gradle.startParameter.isOffline) { "Run prepareT9Grammar once online." }
             cached.parentFile.mkdirs()
             val pending = File(cached.parentFile, "$grammarName.download")
-            val connection = URI("https://api.github.com/repos/amzxyz/rime-wanxiang-data/releases/assets/$grammarAsset")
-                .toURL().openConnection() as HttpURLConnection
+            val connection = URI(grammarUrl).toURL().openConnection() as HttpURLConnection
+            connection.instanceFollowRedirects = true
+            connection.setRequestProperty("User-Agent", "Cayboard-iOS-build")
             connection.setRequestProperty("Accept", "application/octet-stream")
             connection.connectTimeout = 30000
             connection.readTimeout = 600000
             try {
-                check(connection.responseCode == 200) { "Grammar download failed: ${connection.responseCode}" }
+                val status = connection.responseCode
+                check(status == HttpURLConnection.HTTP_OK) {
+                    "Grammar download failed with HTTP $status from ${connection.url.host}"
+                }
                 connection.inputStream.use { i -> pending.outputStream().use { i.copyTo(it) } }
                 check(sha(pending) == grammarSha) { "T9 grammar checksum mismatch" }
                 pending.copyTo(cached, overwrite = true)
