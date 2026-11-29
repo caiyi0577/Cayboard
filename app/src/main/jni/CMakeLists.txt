@@ -82,6 +82,11 @@ set(HAVE_SNAPPY TRUE)
 option(LEVELDB_BUILD_TESTS "" OFF)
 option(LEVELDB_BUILD_BENCHMARKS "" OFF)
 option(LEVELDB_INSTALL "" OFF)
+if(APPLE)
+  # Apple's SDK exports a crc32c_value symbol without Google's CRC32C header.
+  # Force LevelDB's portable implementation instead of accepting that false positive.
+  set(HAVE_CRC32C OFF CACHE BOOL "Use the portable LevelDB CRC32C implementation" FORCE)
+endif()
 add_subdirectory(librime/deps/leveldb)
 
 set(LevelDb_FOUND TRUE CACHE BOOL "" FORCE)
