@@ -284,7 +284,7 @@ elseif(APPLE)
       "${CMAKE_SOURCE_DIR}/librime/deps/opencc/src"
       "${CMAKE_BINARY_DIR}/librime/deps/opencc/src")
   target_include_directories(libopencc PUBLIC "${CMAKE_SOURCE_DIR}/librime/deps/marisa-trie/include")
-  target_link_libraries(libopencc PUBLIC marisa)
+  target_link_libraries(libopencc marisa)
   target_include_directories(cayboard_ime_core PRIVATE
       ${CMAKE_SOURCE_DIR}/boost/libs/regex/include)
   target_include_directories(cayboard_ime_core PRIVATE
@@ -333,7 +333,7 @@ elseif(APPLE)
       PROPERTIES POSITION_INDEPENDENT_CODE ON)
   target_link_libraries(cayboard_ime_core PRIVATE
       rime-static glog yaml-cpp leveldb marisa libopencc snappy Boost::regex Iconv::Iconv)
-  target_link_libraries(rime-static PUBLIC glog yaml-cpp leveldb marisa libopencc snappy Boost::regex)
+  target_link_libraries(rime-static glog yaml-cpp leveldb marisa libopencc snappy Boost::regex)
   target_compile_definitions(rime-static PRIVATE RIME_STATIC Opencc_BUILT_AS_STATIC)
   target_include_directories(rime-static PRIVATE
       ${CMAKE_BINARY_DIR}/include/opencc
