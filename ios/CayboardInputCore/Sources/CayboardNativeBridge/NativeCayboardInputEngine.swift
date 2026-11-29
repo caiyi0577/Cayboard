@@ -94,10 +94,10 @@ public final class NativeCayboardInputEngine: CayboardInputEngine, @unchecked Se
     }
 
     deinit {
-        let destroy = {
-            if let native { cayboard_engine_destroy(native) }
-            native = nil
-        }
+        let handle = native
+        native = nil
+        guard let handle else { return }
+        let destroy = { cayboard_engine_destroy(handle) }
         if DispatchQueue.getSpecific(key: queueKey) == true { destroy() }
         else { queue.sync(execute: destroy) }
     }
