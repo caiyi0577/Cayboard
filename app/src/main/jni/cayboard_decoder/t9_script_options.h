@@ -12,7 +12,9 @@
 #include <utility>
 #include <vector>
 
+#ifdef __ANDROID__
 #include <cylm.h>
+#endif
 #include <rime/common.h>
 #include <rime/dict/vocabulary.h>
 
@@ -34,7 +36,9 @@ struct T9ScriptOptions {
 
   bool t9_joint_ = false;
   bool t9_sentence_rescore_ = false;
+#ifdef __ANDROID__
   bool cylm_long_alternative_ = false;
+#endif
   // t9/rescore_keys_per_syllable: double pinyin counts syllables by keys (2) for the rescoring's gate.
   size_t t9_rescore_keys_per_syllable_ = 0;
   using T9Readings = std::unordered_map<string, vector<std::pair<string, double>>>;
@@ -103,7 +107,9 @@ struct T9ScriptOptions {
   string t9_neighbors_;
   size_t t9_more_sentences_min_keys_ = 0;
   bool t9_cache_with_correction_ = false;
+#ifdef __ANDROID__
   std::shared_ptr<CylmModel> t9_cylm_;
+#endif
 
   // Resource paths resolved once per type and name. Resolving stats files in the user and shared
   // data directories, and the translation reading this config is rebuilt on every key. A model
@@ -114,10 +120,12 @@ struct T9ScriptOptions {
   static std::shared_ptr<const T9Readings> T9LoadReadings(const string& path);
   // Syllable text -> id of a dictionary's syllabary (CyLM returns pinyin as text), built once per dictionary.
   static const std::unordered_map<string, SyllableId>& T9SyllableIds(Dictionary* dict);
+#ifdef __ANDROID__
   // One CyLM model per set of files for the process (memory-mapped); a failed open is remembered too.
   static std::shared_ptr<CylmModel> T9CylmOpen(const string& lexicon, const string& model, const string& model2,
                                                const string& reranker, const string& vocab, const string& params,
                                                const string& prefer, const string& adapt);
+#endif
 };
 
 }  // namespace rime

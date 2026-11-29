@@ -1,5 +1,7 @@
 #include "t9_script_options.h"
+#ifdef __ANDROID__
 #include "t9_cylm_sentence.h"
+#endif
 
 #include <algorithm>
 #include <cstdlib>
@@ -38,6 +40,7 @@ void T9ScriptOptions::LoadT9Options(Config* config, Context* context) {
   config->GetBool("t9/joint_decoder", &t9_joint_);
   config->GetBool("t9/decoded_cache", &t9_decoded_cache_);
   config->GetBool("t9/sentence_rescore", &t9_sentence_rescore_);
+#ifdef __ANDROID__
   {
     // CyLM fills the sentence slot when the schema names its files (cylm/lexicon, cylm/model, optional
     // cylm/model2 and cylm/params). Nothing names them by default, so nothing is loaded.
@@ -76,6 +79,7 @@ void T9ScriptOptions::LoadT9Options(Config* config, Context* context) {
       // Every commit of this input context teaches CyLM; connected once per context (marked by a property).
     }
   }
+#endif
   if (t9_sentence_rescore_ && !t9_joint_) {
     // 26-key: Rime makes translator/max_sentences sentences as usual; the word model only picks
     // which one comes first (pinyin26-word-model-20261018.md, 2026-10-20).
@@ -231,6 +235,7 @@ const std::unordered_map<string, SyllableId>& T9ScriptOptions::T9SyllableIds(Dic
   return ids;
 }
 
+#ifdef __ANDROID__
 std::shared_ptr<CylmModel> T9ScriptOptions::T9CylmOpen(const string& lexicon, const string& model,
                                                        const string& model2, const string& reranker,
                                                        const string& vocab, const string& params,
@@ -291,5 +296,6 @@ std::shared_ptr<CylmModel> T9ScriptOptions::T9CylmOpen(const string& lexicon, co
 #endif
   return opened[key] = handle;
 }
+#endif
 
 }  // namespace rime
