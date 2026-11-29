@@ -1,0 +1,4 @@
+module CayboardNativeABI {
+    header "include/CayboardNativeEngine.h"
+    export *
+}

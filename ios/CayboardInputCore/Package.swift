@@ -11,7 +11,7 @@ let package = Package(
     ],
     targets: [
         .target(name: "CayboardInputCore"),
-        .target(name: "CayboardNativeABI", publicHeadersPath: "include"),
+        .systemLibrary(name: "CayboardNativeABI", path: "Sources/CayboardNativeABI"),
         .binaryTarget(
             name: "CayboardNativeEngine",
             path: "Artifacts/CayboardNativeEngine.xcframework"
