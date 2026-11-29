@@ -1,7 +1,6 @@
 import CayboardInputCore
 import CayboardNativeABI
 import Foundation
-import os
 
 private func nativeErrorBuffer() -> [CChar] { Array(repeating: 0, count: 1024) }
 
@@ -36,7 +35,6 @@ public final class NativeCayboardInputEngine: CayboardInputEngine, @unchecked Se
     private var native: OpaquePointer?
     private let queue = DispatchQueue(label: "com.cayboard.ios.native-engine")
     private let queueKey = DispatchSpecificKey<Bool>()
-    private let log = Logger(subsystem: "com.cayboard", category: "keyboard-engine")
 
     /// Run from the host app after installing bundled resources. Dictionary deployment
     /// can take several seconds and must never run while presenting the keyboard.
@@ -181,7 +179,7 @@ public final class NativeCayboardInputEngine: CayboardInputEngine, @unchecked Se
         }
         guard status != 0 else {
             let message = String(cString: error)
-            log.error("Native command failed: \(message, privacy: .public)")
+            NSLog("Cayboard native command failed: %@", message)
             throw commandError(error)
         }
         return snapshot(engine)
@@ -234,7 +232,7 @@ public final class NativeCayboardInputEngine: CayboardInputEngine, @unchecked Se
         }
         guard status != 0 else {
             let message = String(cString: error)
-            if !message.isEmpty { log.warning("Candidate commit rejected: \(message, privacy: .public)") }
+            if !message.isEmpty { NSLog("Cayboard candidate commit rejected: %@", message) }
             return .rejected
         }
         let update = snapshot(engine)
@@ -251,7 +249,7 @@ public final class NativeCayboardInputEngine: CayboardInputEngine, @unchecked Se
             let text = string(cayboard_engine_candidate_text(engine, index))
             let comment = string(cayboard_engine_candidate_comment(engine, index))
             let selection: CandidateSelection
-            if cayboard_engine_candidate_kind(engine, index) == CAYBOARD_SELECTION_REMEMBERED {
+            if cayboard_engine_candidate_kind(engine, index) == CAYBOARD_SELECTION_REMEMBERED.rawValue {
                 selection = .remembered(revision: cayboard_engine_candidate_revision(engine, index), text: text, comment: comment)
             } else {
                 selection = .engine(revision: cayboard_engine_candidate_revision(engine, index),
@@ -304,6 +302,9 @@ public final class NativeCayboardInputEngine: CayboardInputEngine, @unchecked Se
 
 private func string(_ pointer: UnsafePointer<CChar>?) -> String { pointer.map(String.init(cString:)) ?? "" }
 
-private func withError<T>(_ error: inout [CChar], _ body: (UnsafeMutableBufferPointer<CChar>) throws -> T) rethrows -> T {
+private func withError<T>(
+    _ error: inout [CChar],
+    _ body: (inout UnsafeMutableBufferPointer<CChar>) throws -> T
+) rethrows -> T {
     try error.withUnsafeMutableBufferPointer(body)
 }
