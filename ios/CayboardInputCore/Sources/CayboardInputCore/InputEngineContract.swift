@@ -121,6 +121,7 @@ public struct InputEditorContext: Equatable, Sendable {
 public enum KeyboardKeyAction: Hashable, Sendable {
     case insert(String)
     case deleteBackward
+    case nextCandidate
     case nextInputMode
     case toggleLanguage
     case toggleSymbols
