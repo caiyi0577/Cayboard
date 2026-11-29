@@ -287,6 +287,8 @@ elseif(APPLE)
   target_link_libraries(libopencc PUBLIC marisa)
   target_include_directories(cayboard_ime_core PRIVATE
       ${CMAKE_SOURCE_DIR}/boost/libs/regex/include)
+  target_include_directories(cayboard_ime_core PRIVATE
+      ${CMAKE_SOURCE_DIR}/librime-t9/src)
   target_include_directories(rime-static PRIVATE
       ${CMAKE_SOURCE_DIR}/boost/libs/regex/include)
   target_include_directories(rime-lua-objs PRIVATE

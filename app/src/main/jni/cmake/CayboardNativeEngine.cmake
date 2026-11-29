@@ -143,8 +143,6 @@ if(APPLE)
   target_compile_definitions(rime-static PRIVATE CAYBOARD_IOS_BUILD=1)
   target_compile_definitions(libopencc PRIVATE CAYBOARD_IOS_BUILD=1 Opencc_BUILT_AS_STATIC)
   target_compile_definitions(rime-octagram-objs PRIVATE CAYBOARD_IOS_BUILD=1)
-  target_include_directories(cayboard_ime_core PRIVATE
-      "${CMAKE_SOURCE_DIR}/librime-t9/src")
   find_package(Iconv REQUIRED)
   set(CAYBOARD_IOS_REQUIRED_RIME_TARGETS
       rime-static
@@ -163,7 +161,7 @@ if(APPLE)
       message(FATAL_ERROR "Required iOS static dependency is missing: ${target}")
     endif()
   endforeach()
-  target_link_libraries(libopencc PUBLIC Iconv::Iconv)
+  target_link_libraries(libopencc Iconv::Iconv)
   set(CAYBOARD_IOS_OBJECT_TARGETS
       rime-octagram-objs rime-predict-objs rime-t9-objs rime-lua-objs)
   foreach(target IN LISTS CAYBOARD_IOS_OBJECT_TARGETS)
@@ -171,7 +169,7 @@ if(APPLE)
     target_compile_definitions(${target} PRIVATE RIME_STATIC CAYBOARD_IOS_BUILD=1)
   endforeach()
   set_property(TARGET glog APPEND PROPERTY INTERFACE_LINK_LIBRARIES Iconv::Iconv)
-  target_link_libraries(rime-static PUBLIC Iconv::Iconv)
+  target_link_libraries(rime-static Iconv::Iconv)
 endif()
 
 if(APPLE)
