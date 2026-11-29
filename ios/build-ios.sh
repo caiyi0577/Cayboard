@@ -21,7 +21,7 @@ done
 bash "$ROOT/scripts/prepare-ios-native-deps.sh"
 
 if [[ ! -f "$ROOT/app/build/generated/ios-nine-key-resources/CayboardNineKeyResources.zip" ]]; then
-  "$ROOT/gradlew" -p "$ROOT" :app:prepareIosNineKeyResources --no-daemon
+  bash "$ROOT/gradlew" -p "$ROOT" :app:prepareIosNineKeyResources --no-daemon
 fi
 
 build_native() {
@@ -107,7 +107,7 @@ xcodebuild -create-xcframework \
   -headers "$IOS_DIR/CayboardInputCore/Sources/CayboardNativeABI/include" \
   -output "$XCFRAMEWORK_OUTPUT"
 
-(cd "$ROOT" && ./gradlew :app:prepareIosNineKeyResources --no-daemon)
+(cd "$ROOT" && bash ./gradlew :app:prepareIosNineKeyResources --no-daemon)
 (cd "$IOS_DIR" && xcodegen generate --spec project.yml)
 (cd "$IOS_DIR/CayboardInputCore" && swift test)
 

@@ -55,6 +55,9 @@ jobs:
           submodules: recursive
           lfs: true
 
+      - name: Prepare shell scripts
+        run: chmod +x gradlew ios/build-ios.sh
+
       - name: Set up Java
         uses: actions/setup-java@v5
         with:
@@ -93,7 +96,7 @@ jobs:
           test -n "$IOS_EXPORT_OPTIONS_PLIST_BASE64" || { echo "Missing IOS_EXPORT_OPTIONS_PLIST_BASE64" >&2; exit 2; }
 
       - name: Build and verify bundled nine-key resources
-        run: ./gradlew :app:prepareIosNineKeyResources --no-daemon
+        run: bash ./gradlew :app:prepareIosNineKeyResources --no-daemon
 
       - name: Validate C ABI header
         run: |
@@ -104,7 +107,7 @@ jobs:
 
       - name: Validate Gradle configuration
         run: |
-          ./gradlew help --no-daemon
+          bash ./gradlew help --no-daemon
 
       - name: Build device IPA
         env:

@@ -111,6 +111,17 @@ if(APPLE)
   set(USE_SYSTEM_GTEST OFF CACHE BOOL "" FORCE)
   set(USE_SYSTEM_GOOGLE_BENCHMARK OFF CACHE BOOL "" FORCE)
   set(BUILD_TESTING OFF CACHE BOOL "" FORCE)
+  set(ENABLE_LOGGING ON CACHE BOOL "" FORCE)
+  set(WITH_GFLAGS OFF CACHE BOOL "" FORCE)
+  set(WITH_GTEST OFF CACHE BOOL "" FORCE)
+  set(WITH_UNWIND "none" CACHE STRING "" FORCE)
+  set(WITH_SYMBOLIZE OFF CACHE BOOL "" FORCE)
+  set(WITH_PKGCONFIG OFF CACHE BOOL "" FORCE)
+  set(OPENCC_ENABLE_GTEST OFF CACHE BOOL "" FORCE)
+  set(OPENCC_ENABLE_BENCHMARK OFF CACHE BOOL "" FORCE)
+  set(USE_SYSTEM_RAPIDJSON OFF CACHE BOOL "" FORCE)
+  set(USE_SYSTEM_TCLAP OFF CACHE BOOL "" FORCE)
+  set(OPENCC_SOURCE_PACKAGE_PROFILE opencc CACHE STRING "" FORCE)
   include(CayboardPatches)
   set(CAYBOARD_OPENCC_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/librime/deps/opencc")
   foreach(_file CMakeLists.txt src/CMakeLists.txt)
@@ -135,19 +146,14 @@ if(APPLE)
 
   set(_opencc_source "${CMAKE_CURRENT_SOURCE_DIR}/librime/src/rime/gear/opencc.cc")
   file(READ "${_opencc_source}" _opencc_content)
-  if(_opencc_content MATCHES "CAYBOARD_IOS_RESOURCE_PROVIDER" AND
-      NOT _opencc_content MATCHES "#define CAYBOARD_IOS_RESOURCE_PROVIDER")
-    message(FATAL_ERROR "CAYBOARD_IOS_RESOURCE_PROVIDER guard is incomplete")
-  endif()
-  if(NOT _opencc_content MATCHES "CAYBOARD_IOS_RESOURCE_PROVIDER")
+  if(NOT _opencc_content MATCHES "resource_directory")
     set(_opencc_include "#include <rime/gear/opencc.h>\n")
     set(_opencc_include_apple "#include <rime/gear/opencc.h>\n#if defined(CAYBOARD_IOS_BUILD)\n#define CAYBOARD_IOS_RESOURCE_PROVIDER\n#include <rime/deployer.h>\n#include <rime/service.h>\n#include <opencc/ResourceProvider.hpp>\n#include <memory>\n#include <vector>\n#endif\n")
     string(REPLACE "${_opencc_include}" "${_opencc_include_apple}" _opencc_content "${_opencc_content}")
     set(_opencc_load "converter_ = config.NewFromFile(config_path_.u8string());")
     set(_opencc_load_apple "#if defined(CAYBOARD_IOS_BUILD)\n    const std::filesystem::path config_path = config_path_;\n    const path resource_directory =\n        Service::instance().deployer().shared_data_dir / \"opencc\";\n    auto provider = std::make_shared<opencc::FilesystemResourceProvider>(\n        std::vector<std::string>{resource_directory.u8string()});\n    converter_ = config.NewFromFile(config_path.filename().u8string(), provider);\n#else\n    converter_ = config.NewFromFile(config_path_.u8string());\n#endif")
     string(REPLACE "${_opencc_load}" "${_opencc_load_apple}" _opencc_content "${_opencc_content}")
-    if(NOT _opencc_content MATCHES "CAYBOARD_IOS_RESOURCE_PROVIDER" OR
-        NOT _opencc_content MATCHES "resource_directory")
+    if(NOT _opencc_content MATCHES "resource_directory")
       message(FATAL_ERROR "Cannot adapt OpenCC resources for the iOS App Group")
     endif()
     file(WRITE "${_opencc_source}" "${_opencc_content}")
@@ -264,18 +270,19 @@ elseif(APPLE)
       ${CMAKE_SOURCE_DIR}/librime-lua-deps/lua5.4
       ${CMAKE_SOURCE_DIR}/librime-t9/src
       ${CMAKE_SOURCE_DIR}/librime/deps/opencc/data
-      ${CMAKE_SOURCE_DIR}/librime/deps/opencc/src
       ${CMAKE_SOURCE_DIR}/librime/deps/opencc/deps/darts-clone-0.32h/include
-      ${CMAKE_BINARY_DIR}/librime/deps/opencc/src
-      ${CMAKE_BINARY_DIR}/librime/deps/opencc/src/opencc
+      ${CMAKE_SOURCE_DIR}/librime/deps/opencc/src
       ${CMAKE_BINARY_DIR}/include
       ${CMAKE_BINARY_DIR}/include/opencc
-      ${CMAKE_SOURCE_DIR}/librime/deps/opencc/src
+      ${CMAKE_BINARY_DIR}/librime/deps/opencc/src
   )
   target_include_directories(rime-static PRIVATE
       ${CMAKE_SOURCE_DIR}/librime-lua-deps/lua5.4)
   set_target_properties(marisa PROPERTIES POSITION_INDEPENDENT_CODE ON)
-  target_include_directories(libopencc PUBLIC "${CMAKE_BINARY_DIR}/include/opencc")
+  target_include_directories(libopencc PUBLIC
+      "${CMAKE_BINARY_DIR}/include/opencc"
+      "${CMAKE_SOURCE_DIR}/librime/deps/opencc/src"
+      "${CMAKE_BINARY_DIR}/librime/deps/opencc/src")
   target_include_directories(libopencc PUBLIC "${CMAKE_SOURCE_DIR}/librime/deps/marisa-trie/include")
   target_link_libraries(libopencc PUBLIC marisa)
   target_include_directories(cayboard_ime_core PRIVATE
@@ -290,7 +297,11 @@ elseif(APPLE)
   target_compile_options(cayboard_ime_core PRIVATE
       "-include" "${CMAKE_SOURCE_DIR}/librime/include/utf8.h"
   )
+  target_compile_options(libopencc PRIVATE "-Wno-error=deprecated-declarations")
+  target_compile_options(marisa PRIVATE "-Wno-error=deprecated-declarations")
+  target_compile_options(yaml-cpp PRIVATE "-Wno-error=deprecated-declarations")
   target_compile_definitions(cayboard_ime_core PRIVATE
+      GLOG_NO_ABBREVIATED_SEVERITIES
       GLOG_EXPORT=
       GLOG_NO_EXPORT=
       "GLOG_DEPRECATED=__attribute__((deprecated))"
@@ -298,6 +309,21 @@ elseif(APPLE)
       Opencc_BUILT_AS_STATIC
       CAYBOARD_IOS_BUILD=1
   )
+  target_compile_definitions(rime-static PRIVATE
+      GLOG_NO_ABBREVIATED_SEVERITIES
+      BOOST_REGEX_NO_LIB=1 BOOST_REGEX_NO_EXTERNAL_TEMPLATES=1 Opencc_BUILT_AS_STATIC)
+  target_compile_options(rime-static PRIVATE "-Wno-error=deprecated-declarations")
+  target_compile_options(rime-lua-objs PRIVATE "-Wno-error=deprecated-declarations")
+  target_compile_options(rime-static PRIVATE
+      "-include" "${CMAKE_SOURCE_DIR}/librime/include/utf8.h")
+  target_include_directories(rime-static PRIVATE
+      ${CMAKE_SOURCE_DIR}/cayboard_jni
+      ${CMAKE_SOURCE_DIR}/librime-t9/src
+      ${CMAKE_SOURCE_DIR}/librime/deps/opencc/src)
+  target_sources(rime-static PRIVATE
+      ${CMAKE_SOURCE_DIR}/cayboard_jni/candidate_policy.cc
+      ${CMAKE_SOURCE_DIR}/cayboard_jni/candidate_pins.cc
+      ${CMAKE_SOURCE_DIR}/cayboard_jni/basic_particle_choices.cc)
   set_target_properties(rime-lua-objs PROPERTIES POSITION_INDEPENDENT_CODE ON)
   set_target_properties(glog yaml-cpp leveldb marisa libopencc snappy rime-static
       PROPERTIES POSITION_INDEPENDENT_CODE ON)
@@ -306,9 +332,10 @@ elseif(APPLE)
   target_link_libraries(cayboard_ime_core PRIVATE
       rime-static glog yaml-cpp leveldb marisa libopencc snappy Boost::regex Iconv::Iconv)
   target_link_libraries(rime-static PUBLIC glog yaml-cpp leveldb marisa libopencc snappy Boost::regex)
-  target_compile_definitions(rime-static PRIVATE
-      RIME_STATIC BOOST_REGEX_NO_LIB=1 BOOST_REGEX_NO_EXTERNAL_TEMPLATES=1 Opencc_BUILT_AS_STATIC)
-  target_include_directories(rime-static PRIVATE ${CMAKE_BINARY_DIR}/include/opencc)
+  target_compile_definitions(rime-static PRIVATE RIME_STATIC Opencc_BUILT_AS_STATIC)
+  target_include_directories(rime-static PRIVATE
+      ${CMAKE_BINARY_DIR}/include/opencc
+      ${CMAKE_SOURCE_DIR}/librime/deps/opencc/src)
   set_target_properties(rime-static PROPERTIES ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
   foreach(target glog yaml-cpp leveldb marisa libopencc snappy)
     set_target_properties(${target} PROPERTIES ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")

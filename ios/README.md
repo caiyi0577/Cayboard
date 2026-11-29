@@ -8,7 +8,7 @@ Requirements: Xcode 16 or newer, XcodeGen 2.42 or newer, CMake 3.22.1, Ninja, Py
 
 ```sh
 cd ios
-../gradlew -p ../app :app:prepareIosNineKeyResources --no-daemon
+bash ../gradlew -p ../app :app:prepareIosNineKeyResources --no-daemon
 ./build-ios.sh
 ```
 

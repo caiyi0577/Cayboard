@@ -55,6 +55,7 @@ void InitializeCandidatePolicyModule() {
     auto& deployer = rime::Service::instance().deployer();
     const auto userDirectory = deployer.user_data_dir.string();
     rime_cayboard_candidate_policy_initialize(userDirectory.c_str());
+    rime_require_module_lua();
 }
 
 struct OwnedCandidate {
@@ -403,8 +404,8 @@ bool ConfigureRuntime(RimeApi* api, const std::string& userDirectory,
     api->setup(traits);
     *setupComplete = true;
     api->deployer_initialize(traits);
-    ConfigureSyncDirectory(userDirectory);
     api->initialize(traits);
+    ConfigureSyncDirectory(userDirectory);
     return true;
 }
 
@@ -614,6 +615,7 @@ void rime_require_module_cayboard_candidate_policy() {
         RIME_STRUCT_INIT(RimeModule, module);
         module.module_name = "cayboard_candidate_policy";
         module.initialize = &InitializeCandidatePolicyModule;
+        module.finalize = nullptr;
     }
     RimeRegisterModule(&module);
 }
@@ -668,6 +670,7 @@ CayboardEngineHandle* cayboard_engine_create(const char* user_data_dir, const ch
             (std::filesystem::path(engine->sharedDirectory) / "build").string();
         traits.prebuilt_data_dir = prebuiltDirectory.c_str();
         traits.modules = modules;
+        RegisterCayboardModules();
         const auto build = std::filesystem::path(stagingDirectory);
         if (!std::filesystem::is_regular_file(build / "t9_pinyin.prism.bin") ||
             !std::filesystem::is_regular_file(build / "cayboard_pinyin.table.bin") ||
