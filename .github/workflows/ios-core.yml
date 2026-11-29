@@ -41,6 +41,10 @@ on:
         required: false
         type: boolean
         default: false
+      app_group_id:
+        description: Optional profile-authorized App Group ID for local device signing
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -134,6 +138,33 @@ jobs:
             done
           }
           gradle_retry help
+
+      - name: Apply device profile App Group
+        if: inputs.app_group_id != ''
+        env:
+          CAYBOARD_APP_GROUP_ID: ${{ inputs.app_group_id }}
+        run: |
+          python3 - <<'PY'
+          import os
+          import pathlib
+          import re
+
+          group = os.environ["CAYBOARD_APP_GROUP_ID"]
+          if len(group) > 255 or not re.fullmatch(r"group\.[A-Za-z0-9.-]+", group):
+              raise SystemExit("Invalid App Group ID")
+          files = [
+              pathlib.Path("ios/Cayboard.entitlements"),
+              pathlib.Path("ios/CayboardKeyboard.entitlements"),
+              pathlib.Path("ios/CayboardHost/OfflineResourceInstaller.swift"),
+              pathlib.Path("ios/CayboardInputCore/Sources/CayboardKeyboardExtension/KeyboardViewController.swift"),
+          ]
+          for path in files:
+              text = path.read_text(encoding="utf-8")
+              if "group.com.cayboard.shared" not in text:
+                  raise SystemExit(f"Expected App Group token missing from {path}")
+              path.write_text(text.replace("group.com.cayboard.shared", group), encoding="utf-8")
+          print(f"Applied profile-authorized App Group to four iOS files: {group}")
+          PY
 
       - name: Build device IPA
         env:
