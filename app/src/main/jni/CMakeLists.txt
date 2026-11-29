@@ -322,7 +322,8 @@ elseif(APPLE)
   target_compile_options(rime-static PRIVATE "-Wno-error=deprecated-declarations")
   target_compile_options(rime-lua-objs PRIVATE "-Wno-error=deprecated-declarations")
   target_compile_options(rime-static PRIVATE
-      "-include" "${CMAKE_SOURCE_DIR}/librime/include/utf8.h")
+      "$<$<COMPILE_LANGUAGE:CXX>:-include>"
+      "$<$<COMPILE_LANGUAGE:CXX>:${CMAKE_SOURCE_DIR}/librime/include/utf8.h>")
   target_include_directories(rime-static PRIVATE
       ${CMAKE_SOURCE_DIR}/cayboard_jni
       ${CMAKE_SOURCE_DIR}/librime-t9/src

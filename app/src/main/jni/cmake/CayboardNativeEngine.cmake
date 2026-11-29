@@ -165,7 +165,9 @@ if(APPLE)
   set(CAYBOARD_IOS_OBJECT_TARGETS
       rime-octagram-objs rime-predict-objs rime-t9-objs rime-lua-objs)
   foreach(target IN LISTS CAYBOARD_IOS_OBJECT_TARGETS)
-    target_compile_options(${target} PRIVATE "-include" "${CMAKE_SOURCE_DIR}/librime/include/utf8.h")
+    target_compile_options(${target} PRIVATE
+        "$<$<COMPILE_LANGUAGE:CXX>:-include>"
+        "$<$<COMPILE_LANGUAGE:CXX>:${CMAKE_SOURCE_DIR}/librime/include/utf8.h>")
     target_compile_definitions(${target} PRIVATE RIME_STATIC CAYBOARD_IOS_BUILD=1)
   endforeach()
   target_link_libraries(rime-static Iconv::Iconv)
