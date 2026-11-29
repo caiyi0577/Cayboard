@@ -168,7 +168,6 @@ if(APPLE)
     target_compile_options(${target} PRIVATE "-include" "${CMAKE_SOURCE_DIR}/librime/include/utf8.h")
     target_compile_definitions(${target} PRIVATE RIME_STATIC CAYBOARD_IOS_BUILD=1)
   endforeach()
-  set_property(TARGET glog APPEND PROPERTY INTERFACE_LINK_LIBRARIES Iconv::Iconv)
   target_link_libraries(rime-static Iconv::Iconv)
 endif()
 
