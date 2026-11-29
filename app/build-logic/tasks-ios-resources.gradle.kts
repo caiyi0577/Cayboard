@@ -57,6 +57,7 @@ val prepareIosNineKeyResources by tasks.registering {
     inputs.file(iosSourceManifest)
     inputs.file(iosGrammar)
     inputs.file(file("src/main/assets/cayboard_base/default.yaml"))
+    inputs.file(file("src/main/assets/licenses/Boost-1.0.txt"))
     inputs.files(fileTree("src/main/assets/cayboard_chinese") { include("opencc/**") })
     inputs.dir(layout.buildDirectory.dir("generated/chinese-assets/cayboard_pinyin/opencc"))
     outputs.files(iosArchive, iosManifest, iosRevision)
@@ -247,7 +248,7 @@ translator:
             "licenses/Snappy-LICENSE.txt" to file("src/main/jni/snappy/COPYING"),
             "licenses/glog-LICENSE.txt" to file("src/main/jni/librime/deps/glog/COPYING"),
             "licenses/yaml-cpp-LICENSE.txt" to file("src/main/jni/librime/deps/yaml-cpp/LICENSE"),
-            "licenses/Boost-LICENSE.txt" to file("src/main/jni/boost/LICENSE_1_0.txt"),
+            "licenses/Boost-LICENSE.txt" to file("src/main/assets/licenses/Boost-1.0.txt"),
             "licenses/lua-librime-plugin-BSD-3-Clause.txt" to file("src/main/jni/librime-lua/LICENSE"),
             "licenses/marisa-COPYING.md" to file("src/main/jni/librime/deps/marisa-trie/COPYING.md"),
             "licenses/DARTS-COPYING.md" to file("src/main/jni/librime/deps/opencc/deps/darts-clone-0.32h/COPYING.md"),
