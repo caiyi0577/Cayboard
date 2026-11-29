@@ -3,7 +3,7 @@ import java.net.URI
 import java.security.MessageDigest
 
 // Immutable release asset ID, with content verification even if upstream removes
-// or replaces the LTS tag. Data: amzxyz/RIME-LMDG, CC-BY-4.0, unmodified.
+// or replaces the LTS tag. Data: amzxyz/rime-wanxiang-data, CC-BY-4.0, unmodified.
 val grammarSha = "e9ddd501b7d536bc5ea1346f8f900ae49a719a05be349e0a17cb27e717143ca5"
 val grammarAsset = "763629573"
 val grammarName = "wanxiang-lts-zh-hans.gram"
@@ -30,7 +30,7 @@ val prepareT9Grammar by tasks.registering {
             check(!gradle.startParameter.isOffline) { "Run prepareT9Grammar once online." }
             cached.parentFile.mkdirs()
             val pending = File(cached.parentFile, "$grammarName.download")
-            val connection = URI("https://api.github.com/repos/amzxyz/RIME-LMDG/releases/assets/$grammarAsset")
+            val connection = URI("https://api.github.com/repos/amzxyz/rime-wanxiang-data/releases/assets/$grammarAsset")
                 .toURL().openConnection() as HttpURLConnection
             connection.setRequestProperty("Accept", "application/octet-stream")
             connection.connectTimeout = 30000
