@@ -64,6 +64,9 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      - name: Cache Gradle dependencies
+        uses: gradle/actions/setup-gradle@v4
+
       - name: Install Apple build tools
         run: brew install cmake ninja xcodegen
 
@@ -96,7 +99,19 @@ jobs:
           test -n "$IOS_EXPORT_OPTIONS_PLIST_BASE64" || { echo "Missing IOS_EXPORT_OPTIONS_PLIST_BASE64" >&2; exit 2; }
 
       - name: Build and verify bundled nine-key resources
-        run: bash ./gradlew :app:prepareIosNineKeyResources --no-daemon
+        run: |
+          gradle_retry() {
+            local attempt=1
+            until bash ./gradlew "$@" --no-daemon \
+              -Dorg.gradle.internal.http.connectionTimeout=60000 \
+              -Dorg.gradle.internal.http.socketTimeout=120000; do
+              if [[ "$attempt" -ge 3 ]]; then return 1; fi
+              echo "Gradle dependency resolution failed; retrying in $((attempt * 15)) seconds." >&2
+              sleep "$((attempt * 15))"
+              attempt=$((attempt + 1))
+            done
+          }
+          gradle_retry :app:prepareIosNineKeyResources
 
       - name: Validate C ABI header
         run: |
@@ -107,7 +122,18 @@ jobs:
 
       - name: Validate Gradle configuration
         run: |
-          bash ./gradlew help --no-daemon
+          gradle_retry() {
+            local attempt=1
+            until bash ./gradlew "$@" --no-daemon \
+              -Dorg.gradle.internal.http.connectionTimeout=60000 \
+              -Dorg.gradle.internal.http.socketTimeout=120000; do
+              if [[ "$attempt" -ge 3 ]]; then return 1; fi
+              echo "Gradle dependency resolution failed; retrying in $((attempt * 15)) seconds." >&2
+              sleep "$((attempt * 15))"
+              attempt=$((attempt + 1))
+            done
+          }
+          gradle_retry help
 
       - name: Build device IPA
         env:
