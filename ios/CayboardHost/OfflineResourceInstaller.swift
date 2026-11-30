@@ -27,6 +27,31 @@ public struct OfflineResourceInstaller {
 
     public init() {}
 
+    /// Checks the published installation without re-hashing the 767 MiB resource
+    /// package on every app launch. The bundle is fully verified while installing.
+    public func isPrepared(bundle: Bundle = .main) -> Bool {
+        guard let container = FileManager.default.containerURL(
+            forSecurityApplicationGroupIdentifier: Self.appGroupIdentifier
+        ),
+        let bundledRevisionURL = bundle.url(forResource: "bundle", withExtension: "revision"),
+        let bundledRevision = try? String(contentsOf: bundledRevisionURL, encoding: .utf8)
+            .trimmingCharacters(in: .whitespacesAndNewlines),
+        !bundledRevision.isEmpty else { return false }
+
+        let engineRoot = container.appendingPathComponent("engine", isDirectory: true)
+        let resourcesRoot = engineRoot.appendingPathComponent("resources", isDirectory: true)
+        let userDirectory = engineRoot.appendingPathComponent("user", isDirectory: true)
+        guard let activeRevision = try? String(
+            contentsOf: engineRoot.appendingPathComponent("active-bundle"), encoding: .utf8
+        ).trimmingCharacters(in: .whitespacesAndNewlines),
+        activeRevision == bundledRevision,
+        (try? NativeCayboardInstallation.userID(in: engineRoot)) != nil,
+        validateInstalledBundle(resourcesRoot.appendingPathComponent(activeRevision, isDirectory: true),
+                                revision: activeRevision, verifyFileContents: false),
+        validatedBuild(userDirectory, revision: activeRevision) != nil else { return false }
+        return true
+    }
+
     /// Installs into a versioned directory and publishes the active version only
     /// after extraction, manifest verification, and Rime deployment all succeed.
     public func installAndPrepare(bundle: Bundle = .main) throws {
@@ -52,12 +77,7 @@ public struct OfflineResourceInstaller {
               !bundledRevision.isEmpty else {
             throw OfflineResourceInstallerError.invalidManifest
         }
-        if let revision = try? String(contentsOf: engineRoot.appendingPathComponent("active-bundle"), encoding: .utf8)
-            .trimmingCharacters(in: .whitespacesAndNewlines),
-           revision == bundledRevision,
-           installedID?.isEmpty == false,
-           validateInstalledBundle(resourcesRoot.appendingPathComponent(revision, isDirectory: true), revision: revision),
-           let _ = validatedBuild(userDirectory, revision: revision) {
+        if isPrepared(bundle: bundle), installedID?.isEmpty == false {
             return
         }
 
@@ -124,7 +144,8 @@ public struct OfflineResourceInstaller {
         return build
     }
 
-    private func validateInstalledBundle(_ directory: URL, revision: String) -> Bool {
+    private func validateInstalledBundle(_ directory: URL, revision: String,
+                                         verifyFileContents: Bool = true) -> Bool {
         guard let manifest = try? Data(contentsOf: directory.appendingPathComponent("bundle.manifest")),
               let declared = try? String(contentsOf: directory.appendingPathComponent("bundle.revision"), encoding: .utf8)
                 .trimmingCharacters(in: .whitespacesAndNewlines),
@@ -140,6 +161,11 @@ public struct OfflineResourceInstaller {
         }
         for (path, entry) in entries {
             let fileURL = directory.appendingPathComponent(path)
+            if !verifyFileContents {
+                guard let values = try? fileURL.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey]),
+                      values.isRegularFile == true, values.fileSize == entry.size else { return false }
+                continue
+            }
             guard let handle = try? FileHandle(forReadingFrom: fileURL) else { return false }
             var hasher = SHA256()
             var size = 0

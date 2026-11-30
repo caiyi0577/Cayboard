@@ -12,19 +12,34 @@ struct CayboardHostApp: App {
 @MainActor
 final class HostSetupModel: ObservableObject {
     @Published var isPreparing = false
-    @Published var status = "首次使用前，请准备离线九键词库。"
+    @Published var isPrepared = false
+    @Published var status = "正在检查离线九键词库…"
     @Published var error: String?
 
+    func refreshStatus() {
+        let installer = OfflineResourceInstaller()
+        isPrepared = installer.isPrepared()
+        status = isPrepared
+            ? "离线九键已准备，可以在系统设置中启用 Cayboard。"
+            : "首次使用前，请准备离线九键词库。"
+    }
+
     func prepare() {
-        guard !isPreparing else { return }
+        guard !isPreparing, !isPrepared else { return }
         isPreparing = true
         error = nil
         Task.detached(priority: .userInitiated) {
             do {
                 try OfflineResourceInstaller().installAndPrepare()
-                await MainActor.run { self.status = "离线九键已准备，可以在系统设置中启用 Cayboard。" }
+                await MainActor.run {
+                    self.isPrepared = true
+                    self.status = "离线九键已准备，可以在系统设置中启用 Cayboard。"
+                }
             } catch {
-                await MainActor.run { self.error = error.localizedDescription }
+                await MainActor.run {
+                    self.isPrepared = false
+                    self.error = error.localizedDescription
+                }
             }
             await MainActor.run { self.isPreparing = false }
         }
@@ -52,15 +67,15 @@ struct HostSetupView: View {
                 if let error = model.error {
                     Text(error).foregroundStyle(.red).font(.footnote)
                 }
-                Button(action: model.prepare) {
+                Button(action: model.isPrepared ? model.refreshStatus : model.prepare) {
                     HStack {
                         if model.isPreparing { ProgressView().tint(.white) }
-                        Text(model.isPreparing ? "正在准备" : "准备离线九键")
+                        Text(model.isPreparing ? "正在准备" : model.isPrepared ? "离线九键已准备" : "准备离线九键")
                     }
                     .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
-                .disabled(model.isPreparing)
+                .disabled(model.isPreparing || model.isPrepared)
                 Spacer(minLength: 0)
             }
             .padding(24)
@@ -68,9 +83,7 @@ struct HostSetupView: View {
             .navigationTitle("键盘设置")
         }
         .task {
-            if model.status == "首次使用前，请准备离线九键词库。" {
-                model.prepare()
-            }
+            model.refreshStatus()
         }
     }
 }
