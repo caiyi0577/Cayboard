@@ -50,7 +50,7 @@ final class InputEngineContractTests: XCTestCase {
         XCTAssertTrue(update.composition.preedit.isEmpty)
     }
 
-    func testNineKeyLayoutSendsDigitsWithoutExpandingToLetters() {
+    func testNineKeyLayoutSendsDigitsAndUsesCompactBottomRow() {
         let key3 = NineKeyLayout.rows[0][2]
         let key8 = NineKeyLayout.rows[2][1]
 
@@ -59,10 +59,11 @@ final class InputEngineContractTests: XCTestCase {
         XCTAssertEqual(key8.action, .insert("8"))
         XCTAssertEqual(key8.subtitle, "TUV")
         XCTAssertEqual(NineKeyLayout.bottomRow(hasNextCandidate: false).map(\.action), [
-            .toggleSymbols, .toggleLanguage, .space, .toggleNumbers, .insert("0"), .deleteBackward, .newline,
+            .toggleLanguage, .space, .toggleNumbers,
         ])
-        XCTAssertEqual(NineKeyLayout.bottomRow(hasNextCandidate: true)[4].action, .nextCandidate)
-        XCTAssertEqual(NineKeyLayout.bottomRow(hasNextCandidate: true)[4].subtitle, "下一项")
+        XCTAssertEqual(NineKeyLayout.bottomRow(hasNextCandidate: true).map(\.action), [
+            .toggleLanguage, .space, .toggleNumbers,
+        ])
     }
 
     func testSymbolsLayoutProvidesDigitRowAndReturnsToNineKeyMode() {
@@ -158,7 +159,7 @@ final class InputEngineContractTests: XCTestCase {
         XCTAssertEqual(result.map(\.text), ["饿", "鹅", "额"])
     }
 
-    func testImmediateMemoryRemainsActiveWhenBothLearningWritesAreDisabled() async {
+    func testImmediateMemoryRemainsActiveWhenDurableLearningIsDisabled() async {
         let candidates = [
             InputCandidate(selection: .engine(revision: 11, index: 0, text: "饿", comment: "e"), text: "饿", comment: "e"),
             InputCandidate(selection: .engine(revision: 11, index: 1, text: "额", comment: "e"), text: "额", comment: "e"),
@@ -167,7 +168,7 @@ final class InputEngineContractTests: XCTestCase {
         await memory.remember(decoderID: "t9_pinyin", input: "3",
                               candidate: RememberedCandidate(text: "额", comment: "e"))
         let ordered = await memory.order(candidates, decoderID: "t9_pinyin", input: "3",
-            durableOrder: [], enabled: false, durableOrderEnabled: false, revision: 11)
+            durableOrder: [], enabled: true, durableOrderEnabled: false, revision: 11)
         XCTAssertEqual(ordered.map(\.text), ["额", "饿"])
         XCTAssertEqual(ordered.first?.selection, .remembered(revision: 11, text: "额", comment: "e"))
     }
