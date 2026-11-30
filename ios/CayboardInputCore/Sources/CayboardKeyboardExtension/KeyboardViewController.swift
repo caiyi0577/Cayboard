@@ -131,7 +131,7 @@ open class KeyboardViewController: UIInputViewController {
     deinit {
         CFNotificationCenterRemoveObserver(CFNotificationCenterGetDarwinNotifyCenter(),
             Unmanaged.passUnretained(self).toOpaque(),
-            CayboardKeyboardSettings.settingsChangedNotification as CFString, nil)
+            CFNotificationName(CayboardKeyboardSettings.settingsChangedNotification as CFString), nil)
     }
 
     public override func viewWillAppear(_ animated: Bool) {
