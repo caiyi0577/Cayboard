@@ -94,6 +94,8 @@ struct CayboardEngineHandle {
     uint64_t nextRevision = 1;
     bool ascii = false;
     bool traditional = false;
+    bool punctuationCommitsCandidate = true;
+    bool physicalSuggestionsEnabled = true;
     bool hasNextPage = false;
     bool hasPreviousPage = false;
     bool hasNextCandidate = false;
@@ -325,7 +327,7 @@ bool ReadSnapshot(CayboardEngineHandle* engine) {
         engine->api->get_option(engine->session, "traditionalization") != False;
     engine->hasNextCandidate = engine->highlightedCandidateIndex + 1 <
         static_cast<int>(engine->candidates.size()) || engine->hasNextPage;
-    if (engine->schema == kT9Schema && engine->t9PartialTexts.empty()) {
+    if (engine->physicalSuggestionsEnabled && engine->schema == kT9Schema && engine->t9PartialTexts.empty()) {
         const std::string lookupKey = rime::T9DigitUserDict::BuildLookupKey(engine->input);
         for (const auto& entry : rime::T9DigitUserDict::Instance().Lookup(lookupKey, 64)) {
             if (!entry.text.empty()) engine->durableOrder.push_back(entry.text);
@@ -595,6 +597,19 @@ int32_t ApplyCommand(CayboardEngineHandle* engine, const CayboardInputCommand* c
                 session->ApplySchema(new rime::Schema(engine->schema));
             break;
         }
+        case CAYBOARD_COMMAND_SET_TRADITIONAL_MODE: {
+            engine->traditional = CopyCString(command->text) == "1";
+            engine->api->set_option(engine->session, "traditionalization",
+                engine->traditional ? True : False);
+            SaveTraditionalPreference(engine, engine->traditional);
+            break;
+        }
+        case CAYBOARD_COMMAND_SET_PUNCTUATION_CANDIDATE_COMMIT:
+            engine->punctuationCommitsCandidate = CopyCString(command->text) == "1";
+            break;
+        case CAYBOARD_COMMAND_SET_PHYSICAL_SUGGESTIONS:
+            engine->physicalSuggestionsEnabled = CopyCString(command->text) == "1";
+            break;
         case CAYBOARD_COMMAND_TOGGLE_TRADITIONAL:
             engine->traditional = !engine->traditional;
             engine->api->set_option(engine->session, "traditionalization",

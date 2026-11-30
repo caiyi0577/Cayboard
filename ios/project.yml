@@ -22,6 +22,7 @@ targets:
           - CayboardAppIcon.png
     resources:
       - path: CayboardHost/CayboardAppIcon.png
+      - path: CayboardHost/Assets.xcassets
       - path: ../app/src/main/assets/fixed-keyboard/dark/anjian.png
         buildPhase: resources
       - path: ../app/src/main/assets/fixed-keyboard/NOTICE.txt
@@ -43,6 +44,7 @@ targets:
         CODE_SIGN_ENTITLEMENTS: Cayboard.entitlements
         CODE_SIGNING_ALLOWED: YES
         SWIFT_EMIT_LOC_STRINGS: YES
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
     postBuildScripts:
       - name: Bundle offline nine-key resources
         basedOnDependencyAnalysis: false

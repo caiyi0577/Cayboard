@@ -88,6 +88,9 @@ public enum InputEngineCommand: Equatable, Sendable {
     case toggleTraditional
     case setPageSize(Int)
     case toggleSymbols
+    case setTraditional(Bool)
+    case setPunctuationCandidateCommit(Bool)
+    case setPhysicalSuggestions(Bool)
     case space
     case newline
     case learnCandidate(CandidateLearningEvent)
@@ -144,13 +147,14 @@ public enum CayboardKeyboardSettings {
     public static let settingsChangedNotification = "com.cayboard.settings.changed"
     public static let immediateMemoryKey = "cayboard.ios.immediateMemory"
     public static let durableLearningKey = "cayboard.ios.durableLearning"
+    public static let hardwareAssociationDisabledKey = "cayboard.ios.physicalAssociationDisabled"
     public static let traditionalKey = "cayboard.ios.traditional"
     public static let keyboardHeightKey = "cayboard.ios.keyboardHeight"
     public static let keyboardLayoutKey = "cayboard.ios.keyboardLayout"
     public static let englishLayoutKey = "cayboard.ios.englishLayout"
     public static let numberRowKey = "cayboard.ios.numberRow"
     public static let physicalSuggestionsKey = "cayboard.ios.physicalSuggestions"
-    public static let physicalAssociationDisabledKey = "cayboard.ios.physicalAssociationDisabled"
+    public static let physicalAssociationDisabledKey = "disable_hardware_association"
     public static let isASCIIKey = "cayboard.ios.isASCII"
     public static let emojiStyleKey = "cayboard.ios.emojiStyle"
     public static let sideSymbolsT9Key = "side_symbols_t9"
@@ -162,9 +166,16 @@ public enum CayboardKeyboardSettings {
     public static let defaultToolbarButtons = ["emoji", "clipboard", "translate", "voice"]
     public static let candidateCommentsKey = "cayboard.ios.candidateComments"
     public static let candidatePageSizeKey = "cayboard.ios.candidatePageSize"
+    public static let candidateTextSizeKey = "cayboard.ios.candidateTextSize"
+    public static let wideCandidateSpacingKey = "wide_candidate_spacing"
     public static let smartPredictionEnabledKey = "cayboard.ios.smartPredictionEnabled"
     public static let punctuationFullWidthKey = "cayboard.ios.punctuationFullWidth"
     public static let punctuationCommitsCandidateKey = "cayboard.ios.punctuationCommitsCandidate"
+    public static let settingsURLKey = "cayboard.ios.settingsURL"
+    public static let candidateDictionaryDatabase = "user_t9.db"
+    public static let candidateDictionaryWal = "user_t9.db-wal"
+    public static let candidateDictionaryShm = "user_t9.db-shm"
+    public static let candidateDictionaryMigrationKey = "cayboard.ios.candidateDictionaryMigrated"
     public static let appGroupIDKey = "cayboard.ios.appGroupID"
 }
 
@@ -233,7 +244,6 @@ public enum NineKeyLayout {
             KeyboardKey(title: "9", subtitle: "WXYZ", action: .insert("9")),
         ],
         [
-            KeyboardKey(title: "!@#", action: .toggleSymbols),
             KeyboardKey(title: "中/英", action: .toggleLanguage),
             KeyboardKey(title: "空格", action: .space),
             KeyboardKey(title: "123", action: .toggleNumbers),
@@ -242,14 +252,9 @@ public enum NineKeyLayout {
 
     public static func bottomRow(hasNextCandidate: Bool) -> [KeyboardKey] {
         [
-            KeyboardKey(title: "!@#", action: .toggleSymbols),
             KeyboardKey(title: "中/英", action: .toggleLanguage),
             KeyboardKey(title: "空格", action: .space),
             KeyboardKey(title: "123", action: .toggleNumbers),
-            KeyboardKey(title: "0", subtitle: hasNextCandidate ? "下一项" : "",
-                        action: hasNextCandidate ? .nextCandidate : .insert("0")),
-            KeyboardKey(title: "⌫", action: .deleteBackward),
-            KeyboardKey(title: "↵", action: .newline),
         ]
     }
 }

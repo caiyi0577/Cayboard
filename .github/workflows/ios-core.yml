@@ -155,7 +155,6 @@ jobs:
           files = [
               pathlib.Path("ios/Cayboard.entitlements"),
               pathlib.Path("ios/CayboardKeyboard.entitlements"),
-              pathlib.Path("ios/CayboardHost/OfflineResourceInstaller.swift"),
               pathlib.Path("ios/CayboardInputCore/Sources/CayboardInputCore/InputEngineContract.swift"),
           ]
           for path in files:
@@ -163,7 +162,7 @@ jobs:
               if "group.com.cayboard.shared" not in text:
                   raise SystemExit(f"Expected App Group token missing from {path}")
               path.write_text(text.replace("group.com.cayboard.shared", group), encoding="utf-8")
-          print(f"Applied profile-authorized App Group to four iOS files: {group}")
+          print(f"Applied profile-authorized App Group to {len(files)} iOS references: {group}")
           PY
 
       - name: Build device IPA

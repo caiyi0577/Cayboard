@@ -27,9 +27,7 @@ let package = Package(
         .target(
             name: "CayboardKeyboardExtension",
             dependencies: ["CayboardInputCore", "CayboardNativeBridge"],
-            resources: [
-                .process("Resources"),
-            ]
+            resources: [.process("Resources")]
         ),
         .testTarget(name: "CayboardInputCoreTests", dependencies: ["CayboardInputCore"]),
     ]

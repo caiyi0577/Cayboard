@@ -224,6 +224,27 @@ public final class NativeCayboardInputEngine: CayboardInputEngine, @unchecked Se
                 }
             }
         case .toggleTraditional: status = try simple(engine, CAYBOARD_COMMAND_TOGGLE_TRADITIONAL, editor, &error)
+        case let .setTraditional(enabled):
+            status = try withError(&error) { buffer in
+                (enabled ? "1" : "0").withCString { value in
+                    Int32(cayboard_engine_apply_utf8(engine, CAYBOARD_COMMAND_SET_TRADITIONAL_MODE,
+                                                     value, nil, buffer.baseAddress!, buffer.count))
+                }
+            }
+        case let .setPunctuationCandidateCommit(enabled):
+            status = try withError(&error) { buffer in
+                (enabled ? "1" : "0").withCString { value in
+                    Int32(cayboard_engine_apply_utf8(engine, CAYBOARD_COMMAND_SET_PUNCTUATION_CANDIDATE_COMMIT,
+                                                     value, nil, buffer.baseAddress!, buffer.count))
+                }
+            }
+        case let .setPhysicalSuggestions(enabled):
+            status = try withError(&error) { buffer in
+                (enabled ? "1" : "0").withCString { value in
+                    Int32(cayboard_engine_apply_utf8(engine, CAYBOARD_COMMAND_SET_PHYSICAL_SUGGESTIONS,
+                                                     value, nil, buffer.baseAddress!, buffer.count))
+                }
+            }
         case let .setPageSize(size):
             status = try withError(&error) { buffer in
                 String(size).withCString { value in

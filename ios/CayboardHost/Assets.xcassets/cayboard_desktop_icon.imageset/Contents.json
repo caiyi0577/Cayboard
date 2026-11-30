@@ -1,0 +1,13 @@
+{
+  "images": [
+    {
+      "filename": "cayboard_desktop_icon.png",
+      "idiom": "universal",
+      "scale": "1x"
+    }
+  ],
+  "info": {
+    "author": "xcode",
+    "version": 1
+  }
+}

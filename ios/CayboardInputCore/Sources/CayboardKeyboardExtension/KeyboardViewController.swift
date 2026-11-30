@@ -16,6 +16,8 @@ open class KeyboardViewController: UIInputViewController {
         static let text = UIColor(red: 237 / 255, green: 238 / 255, blue: 239 / 255, alpha: 1)
         static let candidate = UIColor(red: 225 / 255, green: 227 / 255, blue: 229 / 255, alpha: 1)
         static let accent = UIColor(red: 184 / 255, green: 213 / 255, blue: 224 / 255, alpha: 1)
+        static let candidateBackground = UIColor(red: 30 / 255, green: 30 / 255, blue: 30 / 255, alpha: 1)
+        static let selectedCandidate = UIColor(red: 53 / 255, green: 62 / 255, blue: 66 / 255, alpha: 1)
     }
 
     private var engine: (any CayboardInputEngine)?
@@ -33,11 +35,15 @@ open class KeyboardViewController: UIInputViewController {
     private var physicalSuggestionsEnabled = true
     private var physicalAssociationDisabled = false
     private var isShowingEmoji = false
+    private var settingsURL: URL?
     private var pageBeforeSymbols: Page = .t9
     private var pageBeforeNumber: Page = .t9
+    private var pageBeforeSecondary: Page = .t9
     private var toolbarButtons = CayboardKeyboardSettings.defaultToolbarButtons
     private var numberRowEnabled = true
     private var candidatePageSize = 20
+    private var candidateTextSize: CGFloat = 19
+    private var wideCandidateSpacing = false
     private var candidateCommentsEnabled = true
     private var smartPredictionEnabled = true
     private var punctuationCommitsCandidate = true
@@ -45,6 +51,7 @@ open class KeyboardViewController: UIInputViewController {
     private var previousTraditional = false
     private var previousNumberRow = true
     private var previousToolbarOrder = CayboardKeyboardSettings.defaultToolbarButtons.joined(separator: ",")
+    private var previousCandidateSettings = ""
     private var preferredPage: Page = .t9
     private var preferredEnglishPage: Page = .qwerty
     private var deleteTimer: Timer?
@@ -88,8 +95,9 @@ open class KeyboardViewController: UIInputViewController {
     private var secondaryPageRatio: NSLayoutConstraint?
     private let atlas = UIImage(named: "anjian", in: .module, compatibleWith: nil)
     private let t9Punctuation = ["，", "。", "？", "！", "…", "～", "、", "：", "“", "”", "；", "（", "）"]
-    private let numberSideSymbols = ["+", "−", "×", "÷"]
+    private let defaultNumberSideSymbols = ["+", "−", "×", "÷"]
     private var qwertyShifted = false
+    private var isSentencePunctuationCandidateCommit = false
 
     public func install(engine: any CayboardInputEngine, choiceMemory: CandidateChoiceMemory) {
         self.engine = engine
@@ -144,8 +152,9 @@ open class KeyboardViewController: UIInputViewController {
     private func readSettings() {
         let defaults = UserDefaults(suiteName: Self.appGroupIdentifier)
         defaults?.synchronize()
-        let immediate = defaults?.object(forKey: CayboardKeyboardSettings.immediateMemoryKey) as? Bool ?? true
-        let durable = defaults?.object(forKey: CayboardKeyboardSettings.durableLearningKey) as? Bool ?? true
+        settingsURL = defaults?.string(forKey: CayboardKeyboardSettings.settingsURLKey).flatMap(URL.init(string:))
+        let memoryEnabled = true
+        let durable = true
         let suggestions = defaults?.object(forKey: CayboardKeyboardSettings.physicalSuggestionsKey) as? Bool ?? true
         let associationDisabled = defaults?.object(forKey: CayboardKeyboardSettings.physicalAssociationDisabledKey) as? Bool ?? false
         let nextASCII = defaults?.object(forKey: CayboardKeyboardSettings.isASCIIKey) as? Bool ?? false
@@ -155,23 +164,28 @@ open class KeyboardViewController: UIInputViewController {
         numberRowEnabled = defaults?.object(forKey: CayboardKeyboardSettings.numberRowKey) as? Bool ?? true
         candidatePageSize = defaults?.object(forKey: CayboardKeyboardSettings.candidatePageSizeKey) as? Int ?? 20
         candidateCommentsEnabled = defaults?.object(forKey: CayboardKeyboardSettings.candidateCommentsKey) as? Bool ?? true
+        candidateTextSize = CGFloat(defaults?.object(forKey: CayboardKeyboardSettings.candidateTextSizeKey) as? Int ?? 19)
+        wideCandidateSpacing = defaults?.object(forKey: CayboardKeyboardSettings.wideCandidateSpacingKey) as? Bool ?? false
         smartPredictionEnabled = defaults?.object(forKey: CayboardKeyboardSettings.smartPredictionEnabledKey) as? Bool ?? true
         punctuationCommitsCandidate = defaults?.object(forKey: CayboardKeyboardSettings.punctuationCommitsCandidateKey) as? Bool ?? true
         emojiStyle = defaults?.string(forKey: CayboardKeyboardSettings.emojiStyleKey) ?? "iOS"
         let configuredToolbar = defaults?.string(forKey: CayboardKeyboardSettings.defaultToolbarButtonsKey)?
             .split(separator: ",").map(String.init) ?? []
         let nextToolbarOrder = configuredToolbar.joined(separator: ",")
+        let nextCandidateSettings = "\(candidatePageSize):\(candidateCommentsEnabled):\(candidateTextSize):\(wideCandidateSpacing)"
         let settingsRequireKeyboardRefresh = previousTraditional != traditional ||
-            previousNumberRow != numberRowEnabled || previousToolbarOrder != nextToolbarOrder
+            previousNumberRow != numberRowEnabled || previousToolbarOrder != nextToolbarOrder ||
+            previousCandidateSettings != nextCandidateSettings
         previousTraditional = traditional
         previousNumberRow = numberRowEnabled
         previousToolbarOrder = nextToolbarOrder
+        previousCandidateSettings = nextCandidateSettings
         toolbarButtons = configuredToolbar.count == 4 && Set(configuredToolbar).count == 4
             ? configuredToolbar : CayboardKeyboardSettings.defaultToolbarButtons
         configureToolbar()
-        let changedMemory = immediate != immediateMemoryEnabled || durable != durableLearningEnabled ||
+        let changedMemory = memoryEnabled != immediateMemoryEnabled || durable != durableLearningEnabled ||
             suggestions != physicalSuggestionsEnabled || associationDisabled != physicalAssociationDisabled
-        immediateMemoryEnabled = immediate
+        immediateMemoryEnabled = memoryEnabled
         durableLearningEnabled = durable
         physicalSuggestionsEnabled = suggestions
         physicalAssociationDisabled = associationDisabled
@@ -194,7 +208,11 @@ open class KeyboardViewController: UIInputViewController {
         isASCII = nextASCII
         syncEngineToSettings()
         if let native = engine as? NativeCayboardInputEngine {
-            Task { _ = try? await native.apply(.setPageSize(candidatePageSize), editorContext: self.editorContext()) }
+            Task {
+                _ = try? await native.apply(.setPageSize(candidatePageSize), editorContext: self.editorContext())
+                _ = try? await native.apply(.setPunctuationCandidateCommit(punctuationCommitsCandidate), editorContext: self.editorContext())
+                _ = try? await native.apply(.setPhysicalSuggestions(physicalSuggestionsEnabled), editorContext: self.editorContext())
+            }
         }
         if changedMemory { send(.refresh) }
         if settingsRequireKeyboardRefresh {
@@ -295,6 +313,9 @@ open class KeyboardViewController: UIInputViewController {
         candidateBand.alignment = .fill
         candidateBand.spacing = 2
         candidateBand.heightAnchor.constraint(equalToConstant: 44).isActive = true
+        candidateBand.backgroundColor = Skin.candidateBackground
+        candidateBand.layer.cornerRadius = 5
+        candidateBand.clipsToBounds = true
         candidateScroll.showsHorizontalScrollIndicator = false
         candidateScroll.alwaysBounceHorizontal = true
         candidateStack.axis = .horizontal
@@ -311,7 +332,7 @@ open class KeyboardViewController: UIInputViewController {
         ])
         candidateBand.addArrangedSubview(candidateScroll)
         configureToolbar()
-        toolbarWidthCompact = toolbar.widthAnchor.constraint(equalTo: candidateBand.widthAnchor, multiplier: 0.42)
+        toolbarWidthCompact = toolbar.widthAnchor.constraint(equalTo: candidateBand.widthAnchor, multiplier: 0.52)
         toolbarWidthFull = toolbar.widthAnchor.constraint(equalTo: candidateBand.widthAnchor)
         toolbarWidthCompact?.isActive = true
         candidateBand.addArrangedSubview(toolbar)
@@ -363,19 +384,26 @@ open class KeyboardViewController: UIInputViewController {
         toolbar.alignment = .center
         toolbar.distribution = .fillEqually
         let available: [String: (String, String)] = [
-            "emoji": ("face.smiling", "表情"), "clipboard": ("doc.on.clipboard", "剪贴板"),
-            "translate": ("character.bubble", "翻译"), "voice": ("mic", "语音"),
+            "emoji": ("lucide_emoji", "表情"), "clipboard": ("lucide_clipboard", "剪贴板"),
+            "translate": ("lucide_translate", "翻译"), "voice": ("lucide_mic", "语音"),
         ]
         for item in toolbarButtons {
             guard let (symbol, title) = available[item] else { continue }
             let button = UIButton(type: .system)
             button.accessibilityLabel = title
-            button.setImage(UIImage(systemName: symbol), for: .normal)
-            button.tintColor = Skin.text.withAlphaComponent(0.72)
+            button.setImage(UIImage(named: symbol, in: .module, compatibleWith: nil), for: .normal)
+            button.tintColor = Skin.text.withAlphaComponent(0.78)
+            button.imageView?.contentMode = .scaleAspectFit
+            button.imageEdgeInsets = UIEdgeInsets(top: 14, left: 14, bottom: 14, right: 14)
+            button.backgroundColor = .clear
+            button.layer.cornerRadius = 0
             button.addAction(UIAction { [weak self] _ in
                 guard let self else { return }
                 if title == "表情" { self.activateToolbar(title) }
-                else { self.showStatus("\(title) 功能尚未移植到 iOS") }
+                else if title == "剪贴板" {
+                    self.showStatus("iOS 由「允许完全访问」提供粘贴板访问")
+                    if let settingsURL = self.settingsURL { self.extensionContext?.open(settingsURL) }
+                } else { self.showStatus("\(title) 尚未移植到 iOS 键盘") }
             }, for: .touchUpInside)
             toolbar.addArrangedSubview(button)
         }
@@ -393,7 +421,8 @@ open class KeyboardViewController: UIInputViewController {
         digitGrid.spacing = 3
 
         leftOptionsScroll.showsVerticalScrollIndicator = false
-        leftBackdrop.image = KeycapSkin.image(atlas: atlas, column: 0, pressed: false)
+        leftBackdrop.image = nil
+        leftBackdrop.backgroundColor = nil
         leftBackdrop.contentMode = .scaleToFill
         leftBackdrop.translatesAutoresizingMaskIntoConstraints = false
         leftRail.insertSubview(leftBackdrop, at: 0)
@@ -468,7 +497,8 @@ open class KeyboardViewController: UIInputViewController {
         }
         leftRail.isHidden = false
         rightRail.isHidden = false
-        leftBackdrop.image = KeycapSkin.image(atlas: atlas, column: page == .numbers ? 0 : 0, pressed: false)
+        leftBackdrop.image = nil
+        leftBackdrop.backgroundColor = nil
         leftWidth?.isActive = true
         rightWidth?.isActive = true
         gridWidth?.isActive = false
@@ -478,6 +508,7 @@ open class KeyboardViewController: UIInputViewController {
             gridWidth = digitGrid.widthAnchor.constraint(equalTo: keyboardRows.widthAnchor, multiplier: 0.68)
             gridWidth?.isActive = true
             leftRail.addArrangedSubview(leftOptionsScroll)
+            leftOptionsScroll.heightAnchor.constraint(equalTo: leftRail.heightAnchor, multiplier: 0.75).isActive = true
             renderT9()
         case .qwerty:
             leftRail.isHidden = true
@@ -488,19 +519,26 @@ open class KeyboardViewController: UIInputViewController {
             gridWidth?.isActive = true
             renderQwerty()
         case .numbers, .symbols:
-            if page == .numbers {
-                gridWidth = digitGrid.widthAnchor.constraint(equalTo: keyboardRows.widthAnchor, multiplier: 0.68)
-                leftRail.addArrangedSubview(leftOptionsScroll)
-            } else {
+            if page == .symbols {
                 leftRail.isHidden = true
                 rightRail.isHidden = true
                 leftWidth?.isActive = false
                 rightWidth?.isActive = false
                 gridWidth = digitGrid.widthAnchor.constraint(equalTo: keyboardRows.widthAnchor)
+            } else {
+                gridWidth = digitGrid.widthAnchor.constraint(equalTo: keyboardRows.widthAnchor, multiplier: 0.68)
+                leftRail.addArrangedSubview(leftOptionsScroll)
+                leftOptionsScroll.heightAnchor.constraint(equalTo: leftRail.heightAnchor, multiplier: 0.75).isActive = true
+                renderNumberPad()
             }
             gridWidth?.isActive = true
-            if page == .numbers { renderNumberPad() } else { renderSymbols() }
-            renderSecondaryFooter()
+            if page == .symbols {
+                renderSymbols()
+                renderSecondaryFooter()
+            } else {
+                renderNumberRightRail()
+                renderSecondaryFooter()
+            }
         case .emoji:
             leftRail.isHidden = true
             rightRail.isHidden = true
@@ -525,12 +563,14 @@ open class KeyboardViewController: UIInputViewController {
         }
         let bottom = keyboardRow()
         bottom.spacing = 0
+        let symbols = makeControlKey("符号", title: "!@#") { [weak self] in self?.showSymbols() }
+        let number = makeControlKey("数字键盘", title: "123") { [weak self] in self?.showNumbers() }
         let language = makeControlKey("中英文切换", title: "") { [weak self] in self?.toggleLanguage() }
-        language.setImage(UIImage(systemName: "globe"), for: .normal)
+        language.setImage(UIImage(named: "lucide_globe", in: .module, compatibleWith: nil), for: .normal)
         language.tintColor = Skin.text.withAlphaComponent(0.82)
         language.imageView?.contentMode = .scaleAspectFit
+        language.imageEdgeInsets = UIEdgeInsets(top: 16, left: 16, bottom: 16, right: 16)
         let space = makeControlKey("空格", title: "空格") { [weak self] in self?.send(.space) }
-        let number = makeControlKey("数字键盘", title: "123") { [weak self] in self?.page = .numbers; self?.renderKeyboard() }
         [language, space, number].forEach(bottom.addArrangedSubview)
         NSLayoutConstraint.activate([
             language.widthAnchor.constraint(equalTo: bottom.widthAnchor, multiplier: 0.235),
@@ -538,37 +578,36 @@ open class KeyboardViewController: UIInputViewController {
             number.widthAnchor.constraint(equalTo: bottom.widthAnchor, multiplier: 0.235),
         ])
         digitGrid.addArrangedSubview(bottom)
+        bottom.heightAnchor.constraint(equalTo: digitGrid.heightAnchor, multiplier: 0.25).isActive = true
         renderRightRail()
     }
 
     private func renderPinyinAndPunctuationRail() {
         let options = composition.t9PinyinOptions.map { String($0.split(separator: "|").first ?? "") }
         let isIdle = composition.input.isEmpty || composition.t9LeftPanelIdle || options.isEmpty
-        let values = Array((isIdle ? t9Punctuation : options).prefix(32))
+        let values = Array((isIdle ? (appGroupDefaults.stringArray(forKey: CayboardKeyboardSettings.sideSymbolsT9Key)
+            ?? CayboardKeyboardSettings.t9SideSymbolsDefault) : options).prefix(4))
+        leftOptionsStack.distribution = .fillEqually
         for (index, value) in values.enumerated() {
-            let key = UIButton(type: .custom)
+            let key = KeycapButton(skin: .function)
             key.accessibilityLabel = isIdle ? "符号 \(value)" : "拼音 \(value)"
             key.setTitle(value, for: .normal)
-            key.titleLabel?.font = .systemFont(ofSize: isIdle ? 16 : 13)
+            key.titleLabel?.font = .systemFont(ofSize: isIdle ? 14 : 13)
             key.setTitleColor(isIdle ? Skin.text.withAlphaComponent(0.94) : Skin.candidate, for: .normal)
             key.setTitleColor(Skin.accent, for: .highlighted)
-            key.backgroundColor = .clear
             key.addAction(UIAction { [weak self] _ in
                 guard let self else { return }
                 if isIdle { self.send(.insert(value)) } else { self.selectT9Pinyin(index) }
             }, for: .touchUpInside)
-            key.heightAnchor.constraint(equalTo: keyboardRows.heightAnchor, multiplier: 0.1875).isActive = true
             leftOptionsStack.addArrangedSubview(key)
         }
-        let symbolsButton = makeControlKey("符号", title: "!@#") { [weak self] in self?.showSymbols() }
-        leftRail.addArrangedSubview(symbolsButton)
-        symbolsButton.heightAnchor.constraint(equalTo: keyboardRows.heightAnchor, multiplier: 0.25).isActive = true
+        let symbols = makeControlKey("符号", title: "!@#") { [weak self] in self?.showSymbols() }
+        leftRail.addArrangedSubview(symbols)
     }
 
     private func makeDigitKey(_ digit: Int, _ letters: String) -> UIView {
         let key = KeycapButton(skin: .digit)
-        key.setTitle(letters, for: .normal)
-        key.lettersLabel.font = .systemFont(ofSize: letters == "分词" ? 13 : 16, weight: .regular)
+        key.setLetterTitle(letters, uppercase: true)
         key.digitLabel.text = String(digit)
         key.accessibilityLabel = "\(digit) \(letters)"
         key.addAction(UIAction { [weak self] _ in self?.send(.insert(String(digit))) }, for: .touchUpInside)
@@ -603,7 +642,9 @@ open class KeyboardViewController: UIInputViewController {
 
     private func renderNumberPad() {
         leftOptionsStack.distribution = .fillEqually
-        for value in numberSideSymbols {
+        let sideSymbols = appGroupDefaults.stringArray(forKey: CayboardKeyboardSettings.sideSymbolsNumberKey)
+            ?? defaultNumberSideSymbols
+        for value in sideSymbols {
             let key = UIButton(type: .custom)
             key.setTitle(value, for: .normal)
             key.setTitleColor(Skin.text, for: .normal)
@@ -622,6 +663,9 @@ open class KeyboardViewController: UIInputViewController {
             }
             digitGrid.addArrangedSubview(row)
         }
+    }
+
+    private func renderNumberRightRail() {
         let delete = makeControlKey("删除", title: "⌫") {}
         delete.addTarget(self, action: #selector(deletePressed), for: .touchDown)
         delete.addTarget(self, action: #selector(deleteReleased), for: .touchUpInside)
@@ -629,8 +673,39 @@ open class KeyboardViewController: UIInputViewController {
         delete.addTarget(self, action: #selector(deleteReleased), for: .touchCancel)
         rightRail.addArrangedSubview(delete)
         rightRail.addArrangedSubview(makeControlKey("空格", title: "空格") { [weak self] in self?.send(.space) })
-        let at = makeControlKey("@", title: "@") { [weak self] in self?.send(.insert("@")) }
-        rightRail.addArrangedSubview(at)
+        rightRail.addArrangedSubview(makeControlKey("@", title: "@") { [weak self] in self?.send(.insert("@")) })
+    }
+
+    private func renderNumberFooter() {
+        let row = keyboardRow()
+        row.distribution = .fill
+        row.spacing = 0
+        let symbols = makeControlKey("符号", title: "!@#") { [weak self] in self?.showSymbols() }
+        let number = makeControlKey("数字键盘", title: "123") { [weak self] in self?.returnToTextKeyboard() }
+        let punctuation = makeDigitSurface(isASCII ? "," : "，", atlasColumn: 3) { [weak self] in
+            guard let self else { return }
+            self.insertPunctuation(self.isASCII ? "," : "，")
+        }
+        let period = makeDigitSurface(isASCII ? "." : "。", atlasColumn: 3) { [weak self] in
+            guard let self else { return }
+            self.insertPunctuation(self.isASCII ? "." : "。")
+        }
+        let space = makeControlKey("空格", title: "空格") { [weak self] in self?.send(.space) }
+        let language = makeControlKey("中英文切换", title: "") { [weak self] in self?.toggleLanguage() }
+        language.setImage(UIImage(named: "lucide_globe", in: .module, compatibleWith: nil), for: .normal)
+        language.tintColor = Skin.text.withAlphaComponent(0.82)
+        language.imageView?.contentMode = .scaleAspectFit
+        let enter = makeControlKey("确认", title: "↵") { [weak self] in self?.send(.newline) }
+        let ordered = isASCII
+            ? [symbols, language, punctuation, space, period, number, enter]
+            : [symbols, number, punctuation, space, period, language, enter]
+        ordered.forEach(row.addArrangedSubview)
+        let weights: [CGFloat] = [1.2, 1.2, 1.0, 3.9, 1.0, 1.0, 1.7]
+        for (button, weight) in zip(ordered, weights) {
+            button.widthAnchor.constraint(equalTo: row.widthAnchor, multiplier: weight / 10).isActive = true
+        }
+        row.heightAnchor.constraint(equalTo: digitGrid.heightAnchor, multiplier: 0.25).isActive = true
+        digitGrid.addArrangedSubview(row)
     }
 
     private func renderSymbols() {
@@ -671,7 +746,7 @@ open class KeyboardViewController: UIInputViewController {
                 row.addArrangedSubview(key)
             }
             for _ in values.count..<columns { row.addArrangedSubview(UIView()) }
-            row.heightAnchor.constraint(equalTo: keyboardRows.heightAnchor, multiplier: 0.22).isActive = true
+            row.heightAnchor.constraint(equalTo: scroll.heightAnchor, multiplier: 0.20).isActive = true
             grid.addArrangedSubview(row)
         }
         digitGrid.addArrangedSubview(scroll)
@@ -681,12 +756,12 @@ open class KeyboardViewController: UIInputViewController {
         secondaryFooter.spacing = 0
         guard page == .numbers || page == .symbols else { return }
         if page == .numbers {
-            let symbol = makeControlKey("符号", title: "!@#") { [weak self] in self?.showSymbols() }
-            let abc = makeControlKey("返回字母键盘", title: "ABC") { [weak self] in self?.returnToTextKeyboard() }
+            let symbols = makeControlKey("符号", title: "!@#") { [weak self] in self?.showSymbols() }
+            let abc = makeControlKey("返回字母键盘", title: isASCII ? "ABC" : "中文") { [weak self] in self?.returnToTextKeyboard() }
             let zero = makeDigitSurface("0", atlasColumn: 3) { [weak self] in self?.send(.insert("0")) }
             let dot = makeDigitSurface(".", atlasColumn: 3) { [weak self] in self?.send(.insert(".")) }
             let enter = makeControlKey("确认", title: "↵") { [weak self] in self?.send(.newline) }
-            [symbol, abc, zero, dot, enter].forEach(secondaryFooter.addArrangedSubview)
+            [symbols, abc, zero, dot, enter].forEach(secondaryFooter.addArrangedSubview)
             for (view, weight) in zip(secondaryFooter.arrangedSubviews, [0.16, 0.16, 0.36, 0.16, 0.16]) {
                 view.widthAnchor.constraint(equalTo: secondaryFooter.widthAnchor, multiplier: weight).isActive = true
             }
@@ -696,7 +771,7 @@ open class KeyboardViewController: UIInputViewController {
         let categories = displayedSymbolCategories
         guard !categories.isEmpty else { return }
         let abc = makeControlKey("返回字母键盘", title: "ABC") { [weak self] in self?.returnToTextKeyboard() }
-        let numbers = makeControlKey("数字键盘", title: "123") { [weak self] in self?.page = .numbers; self?.renderKeyboard() }
+        let numbers = makeControlKey("数字键盘", title: "123") { [weak self] in self?.showNumbers() }
         let categoryScroll = UIScrollView()
         categoryScroll.showsHorizontalScrollIndicator = false
         let tabs = UIStackView()
@@ -821,13 +896,15 @@ open class KeyboardViewController: UIInputViewController {
         let symbols = makeControlKey("符号", title: "!@#") { [weak self] in self?.showSymbols() }
         let numbers = makeControlKey("数字键盘", title: "123") { [weak self] in self?.showNumbers() }
         let punctuation = makeDigitSurface(isASCII ? "," : "，", atlasColumn: 3) { [weak self] in
-            self?.send(.insert(self?.isASCII == true ? "," : "，"))
+            guard let self else { return }
+            self.insertPunctuation(self.isASCII ? "," : "，")
         }
         let period = makeDigitSurface(isASCII ? "." : "。", atlasColumn: 3) { [weak self] in
-            self?.send(.insert(self?.isASCII == true ? "." : "。"))
+            guard let self else { return }
+            self.insertPunctuation(self.isASCII ? "." : "。")
         }
         let language = makeControlKey("中英文切换", title: "") { [weak self] in self?.toggleLanguage() }
-        language.setImage(UIImage(systemName: "globe"), for: .normal)
+        language.setImage(UIImage(named: "lucide_globe", in: .module, compatibleWith: nil), for: .normal)
         language.tintColor = Skin.text.withAlphaComponent(0.82)
         language.imageView?.contentMode = .scaleAspectFit
         let space = makeControlKey("空格", title: "空格") { [weak self] in self?.send(.space) }
@@ -868,22 +945,23 @@ open class KeyboardViewController: UIInputViewController {
 
     private func showSymbols() {
         guard page != .symbols else { return }
-        pageBeforeSymbols = page == .numbers ? pageBeforeNumber : page
+        pageBeforeSecondary = page == .numbers || page == .symbols ? pageBeforeSecondary : page
+        pageBeforeSymbols = pageBeforeSecondary
         page = .symbols
         renderKeyboard()
     }
 
     private func showNumbers() {
-        pageBeforeNumber = page == .t9 || page == .qwerty ? page : (isASCII ? preferredEnglishPage : preferredPage)
+        pageBeforeSecondary = page == .numbers || page == .symbols ? pageBeforeSecondary : page
+        pageBeforeNumber = pageBeforeSecondary
         page = .numbers
         renderKeyboard()
     }
 
     private func returnToTextKeyboard() {
         isShowingEmoji = false
-        let destination = page == .numbers ? pageBeforeNumber : pageBeforeSymbols
-        page = destination == .numbers || destination == .symbols || destination == .emoji
-            ? (isASCII ? preferredEnglishPage : preferredPage) : destination
+        page = pageBeforeSecondary == .numbers || pageBeforeSecondary == .symbols || pageBeforeSecondary == .emoji
+            ? (isASCII ? preferredEnglishPage : preferredPage) : pageBeforeSecondary
         renderKeyboard()
         renderCandidates(composition.candidates)
     }
@@ -1120,12 +1198,17 @@ open class KeyboardViewController: UIInputViewController {
         } else {
             preeditLabel.removeFromSuperview()
         }
-        for (index, candidate) in candidates.enumerated() {
+        let fixedRowHeight: CGFloat = 40
+        let maxVisibleCandidates = 5
+        let visibleCandidates = Array(candidates.prefix(maxVisibleCandidates))
+        for (index, candidate) in visibleCandidates.enumerated() {
             let button = UIButton(type: .system)
             button.contentHorizontalAlignment = .center
-            button.titleLabel?.font = .systemFont(ofSize: 19)
+            button.titleLabel?.font = .systemFont(ofSize: candidateTextSize, weight: index == 0 ? .medium : .regular)
+            button.titleLabel?.adjustsFontSizeToFitWidth = true
+            button.titleLabel?.minimumScaleFactor = 0.72
             button.titleLabel?.numberOfLines = 1
-            button.contentEdgeInsets = UIEdgeInsets(top: 0, left: 7, bottom: 0, right: 7)
+            button.contentEdgeInsets = UIEdgeInsets(top: 0, left: 6, bottom: 0, right: 6)
             button.setTitle(candidate.text, for: .normal)
             button.setTitleColor(index == 0 ? Skin.accent : Skin.candidate, for: .normal)
             button.accessibilityLabel = candidateCommentsEnabled && !candidate.comment.isEmpty
@@ -1133,15 +1216,34 @@ open class KeyboardViewController: UIInputViewController {
             if candidateCommentsEnabled && !candidate.comment.isEmpty {
                 let comment = UILabel()
                 comment.text = candidate.comment
-                comment.font = .systemFont(ofSize: 9)
+                comment.font = .systemFont(ofSize: max(8, candidateTextSize * 0.48))
                 comment.textColor = Skin.candidate.withAlphaComponent(0.58)
                 comment.textAlignment = .center
-                comment.frame = CGRect(x: 0, y: 27, width: 36, height: 12)
+                comment.frame = CGRect(x: 0, y: fixedRowHeight - 13, width: 44, height: 11)
                 button.addSubview(comment)
             }
             button.addAction(UIAction { [weak self] _ in self?.send(.selectCandidate(candidate.selection)) }, for: .touchUpInside)
+            button.heightAnchor.constraint(equalToConstant: fixedRowHeight).isActive = true
             candidateStack.addArrangedSubview(button)
             button.widthAnchor.constraint(greaterThanOrEqualToConstant: 38).isActive = true
+            if wideCandidateSpacing && index < visibleCandidates.count - 1 {
+                let separatorSlot = UIView()
+                separatorSlot.translatesAutoresizingMaskIntoConstraints = false
+                separatorSlot.isUserInteractionEnabled = false
+                let separator = UIView()
+                separator.translatesAutoresizingMaskIntoConstraints = false
+                separator.backgroundColor = Skin.candidate.withAlphaComponent(0.16)
+                separatorSlot.addSubview(separator)
+                NSLayoutConstraint.activate([
+                    separatorSlot.widthAnchor.constraint(equalToConstant: candidateTextSize * 0.3 + 4),
+                    separator.leadingAnchor.constraint(equalTo: separatorSlot.leadingAnchor,
+                                                        constant: (candidateTextSize * 0.3 + 4) / 2),
+                    separator.centerYAnchor.constraint(equalTo: separatorSlot.centerYAnchor),
+                    separator.widthAnchor.constraint(equalToConstant: 1 / UIScreen.main.scale),
+                    separator.heightAnchor.constraint(equalToConstant: candidateTextSize),
+                ])
+                candidateStack.addArrangedSubview(separatorSlot)
+            }
         }
         if composition.hasPreviousPage {
             candidateStack.insertArrangedSubview(makeCandidatePageButton("‹", command: .previousPage), at: 0)
@@ -1149,6 +1251,7 @@ open class KeyboardViewController: UIInputViewController {
         if composition.hasNextPage {
             candidateStack.addArrangedSubview(makeCandidatePageButton("›", command: .nextPage))
         }
+        candidateStack.spacing = wideCandidateSpacing ? 0 : 4
     }
 
     private func makeCandidatePageButton(_ title: String, command: InputEngineCommand) -> UIButton {
@@ -1158,6 +1261,11 @@ open class KeyboardViewController: UIInputViewController {
         button.addAction(UIAction { [weak self] _ in self?.send(command) }, for: .touchUpInside)
         button.widthAnchor.constraint(equalToConstant: 24).isActive = true
         return button
+    }
+
+    private func openHostSettings() {
+        guard let settingsURL else { return }
+        extensionContext?.open(settingsURL)
     }
 
     private func activateToolbar(_ title: String) {
@@ -1198,6 +1306,46 @@ open class KeyboardViewController: UIInputViewController {
         }
     }
 
+    private func insertPunctuation(_ value: String) {
+        guard punctuationCommitsCandidate, !isASCII,
+              !composition.input.isEmpty, !composition.candidates.isEmpty else {
+            send(.insert(value))
+            return
+        }
+        guard let first = composition.candidates.first else {
+            send(.insert(value))
+            return
+        }
+        isSentencePunctuationCandidateCommit = true
+        let previous = commandTask
+        commandTask = Task { [weak self, engine] in
+            await previous?.value
+            do {
+                let update = try await engine.commit(first.selection, editorContext: self?.editorContext() ?? InputEditorContext())
+                guard let self else { return }
+                switch update {
+                case let .complete(text, event):
+                    self.textDocumentProxy.insertText(text)
+                    if self.durableLearningEnabled {
+                        Task { _ = try? await engine.apply(.learnCandidate(event), editorContext: InputEditorContext()) }
+                    }
+                case let .accepted(text):
+                    self.textDocumentProxy.insertText(text)
+                case let .partial(partial):
+                    await self.apply(partial)
+                case .rejected:
+                    self.send(.insert(value))
+                }
+                self.textDocumentProxy.insertText(value)
+                self.isSentencePunctuationCandidateCommit = false
+            } catch {
+                guard let self else { return }
+                self.isSentencePunctuationCandidateCommit = false
+                self.showStatus(error.localizedDescription)
+            }
+        }
+    }
+
     private func selectT9Pinyin(_ index: Int) {
         guard let native = engine as? NativeCayboardInputEngine else { return }
         let revision = composition.revision
@@ -1228,7 +1376,9 @@ open class KeyboardViewController: UIInputViewController {
         if page == .t9 || page == .qwerty { renderKeyboard() }
 
         if let event = update.candidateLearningEvent {
-            if immediateMemoryEnabled { _ = await choiceMemory?.learn(event) }
+            if immediateMemoryEnabled && !isSentencePunctuationCandidateCommit {
+                _ = await choiceMemory?.learn(event)
+            }
             if durableLearningEnabled, let engine {
                 Task { _ = try? await engine.apply(.learnCandidate(event), editorContext: InputEditorContext()) }
             }
@@ -1243,7 +1393,7 @@ open class KeyboardViewController: UIInputViewController {
         let now = CACurrentMediaTime()
         guard now - lastRefreshAt > 0.025 else { return }
         lastRefreshAt = now
-        if physicalSuggestionsEnabled { send(.refresh) }
+        if physicalSuggestionsEnabled && !physicalAssociationDisabled { send(.refresh) }
     }
 
     private func showStatus(_ message: String) {
@@ -1310,7 +1460,7 @@ private final class KeycapButton: UIButton {
     init(skin: Skin) {
         super.init(frame: .zero)
         translatesAutoresizingMaskIntoConstraints = false
-        layer.cornerRadius = 4
+        layer.cornerRadius = skin == .function ? 8 : 4
         clipsToBounds = true
         setTitleColor(UIColor(red: 237 / 255, green: 238 / 255, blue: 239 / 255, alpha: 1), for: .normal)
         titleLabel?.font = .systemFont(ofSize: skin == .qwerty ? 21 : 16, weight: .regular)
@@ -1319,6 +1469,17 @@ private final class KeycapButton: UIButton {
         let column = skin == .function ? 3 : (skin == .number ? 0 : 1)
         setBackgroundImage(KeycapSkin.image(atlas: atlas, column: column, pressed: false), for: .normal)
         setBackgroundImage(KeycapSkin.image(atlas: atlas, column: column, pressed: true), for: .highlighted)
+        lettersLabel.font = .systemFont(ofSize: 16, weight: .regular)
+        lettersLabel.textColor = UIColor(red: 237 / 255, green: 238 / 255, blue: 239 / 255, alpha: 1)
+        lettersLabel.textAlignment = .center
+        lettersLabel.isHidden = true
+        addSubview(lettersLabel)
+        lettersLabel.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            lettersLabel.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 4),
+            lettersLabel.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -4),
+            lettersLabel.centerYAnchor.constraint(equalTo: centerYAnchor, constant: 2),
+        ])
         digitLabel.font = .systemFont(ofSize: 9, weight: .regular)
         digitLabel.textColor = UIColor(red: 225 / 255, green: 227 / 255, blue: 229 / 255, alpha: 0.66)
         digitLabel.textAlignment = .right
@@ -1330,6 +1491,13 @@ private final class KeycapButton: UIButton {
             digitLabel.topAnchor.constraint(equalTo: topAnchor, constant: 4),
             digitLabel.widthAnchor.constraint(greaterThanOrEqualToConstant: 8),
         ])
+    }
+
+    func setLetterTitle(_ value: String, uppercase: Bool) {
+        setTitle("", for: .normal)
+        lettersLabel.text = value == "分词" ? value : (uppercase ? value.uppercased() : value.lowercased())
+        lettersLabel.font = .systemFont(ofSize: value == "分词" ? 13 : 16, weight: .regular)
+        lettersLabel.isHidden = false
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }

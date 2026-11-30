@@ -1,0 +1,17 @@
+{
+  "images": [
+    {
+      "filename": "lucide_search.svg",
+      "idiom": "universal",
+      "scale": "scalable"
+    }
+  ],
+  "properties": {
+    "preserve-vector-representation": true,
+    "template-rendering-intent": "template"
+  },
+  "info": {
+    "author": "xcode",
+    "version": 1
+  }
+}
