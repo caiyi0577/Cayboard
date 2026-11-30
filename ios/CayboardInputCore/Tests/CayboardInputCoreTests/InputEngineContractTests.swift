@@ -170,7 +170,7 @@ final class InputEngineContractTests: XCTestCase {
         let ordered = await memory.order(candidates, decoderID: "t9_pinyin", input: "3",
             durableOrder: [], enabled: true, durableOrderEnabled: false, revision: 11)
         XCTAssertEqual(ordered.map(\.text), ["额", "饿"])
-        XCTAssertEqual(ordered.first?.selection, .remembered(revision: 11, text: "额", comment: "e"))
+        XCTAssertEqual(ordered.first?.selection, .engine(revision: 11, index: 1, text: "额", comment: "e"))
     }
 
     func testChoiceMemoryPersistsPerDecoderAndInput() async throws {
