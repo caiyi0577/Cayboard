@@ -140,9 +140,9 @@ jobs:
           gradle_retry help
 
       - name: Apply device profile App Group
-        if: inputs.app_group_id != ''
+        if: inputs.app_group_id != '' || github.event_name == 'push'
         env:
-          CAYBOARD_APP_GROUP_ID: ${{ inputs.app_group_id }}
+          CAYBOARD_APP_GROUP_ID: ${{ inputs.app_group_id || 'group.48bf5183109e5584.1' }}
         run: |
           python3 - <<'PY'
           import os
