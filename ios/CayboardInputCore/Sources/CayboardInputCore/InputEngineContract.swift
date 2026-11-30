@@ -31,6 +31,8 @@ public struct InputComposition: Equatable, Sendable {
     public let isASCII: Bool
     public let isTraditional: Bool
     public let isPartialT9: Bool
+    public let t9PinyinOptions: [String]
+    public let t9LeftPanelIdle: Bool
 
     public init(
         revision: UInt64,
@@ -44,7 +46,9 @@ public struct InputComposition: Equatable, Sendable {
         isMaintenanceMode: Bool = false,
         isASCII: Bool = false,
         isTraditional: Bool = false,
-        isPartialT9: Bool = false
+        isPartialT9: Bool = false,
+        t9PinyinOptions: [String] = [],
+        t9LeftPanelIdle: Bool = true
     ) {
         self.revision = revision
         self.decoderID = decoderID
@@ -58,6 +62,8 @@ public struct InputComposition: Equatable, Sendable {
         self.isASCII = isASCII
         self.isTraditional = isTraditional
         self.isPartialT9 = isPartialT9
+        self.t9PinyinOptions = t9PinyinOptions
+        self.t9LeftPanelIdle = t9LeftPanelIdle
     }
 
     public func candidateSelection(at index: Int) -> CandidateSelection? {
@@ -80,6 +86,7 @@ public enum InputEngineCommand: Equatable, Sendable {
     case clearComposition
     case toggleASCII
     case toggleTraditional
+    case setPageSize(Int)
     case toggleSymbols
     case space
     case newline
@@ -125,8 +132,72 @@ public enum KeyboardKeyAction: Hashable, Sendable {
     case nextInputMode
     case toggleLanguage
     case toggleSymbols
+    case toggleNumbers
+    case clearComposition
     case space
     case newline
+}
+
+/// Settings shared by the host app and keyboard extension through their App Group.
+public enum CayboardKeyboardSettings {
+    public static let appGroupIdentifier = "group.com.cayboard.shared"
+    public static let settingsChangedNotification = "com.cayboard.settings.changed"
+    public static let immediateMemoryKey = "cayboard.ios.immediateMemory"
+    public static let durableLearningKey = "cayboard.ios.durableLearning"
+    public static let traditionalKey = "cayboard.ios.traditional"
+    public static let keyboardHeightKey = "cayboard.ios.keyboardHeight"
+    public static let keyboardLayoutKey = "cayboard.ios.keyboardLayout"
+    public static let englishLayoutKey = "cayboard.ios.englishLayout"
+    public static let numberRowKey = "cayboard.ios.numberRow"
+    public static let physicalSuggestionsKey = "cayboard.ios.physicalSuggestions"
+    public static let physicalAssociationDisabledKey = "cayboard.ios.physicalAssociationDisabled"
+    public static let isASCIIKey = "cayboard.ios.isASCII"
+    public static let emojiStyleKey = "cayboard.ios.emojiStyle"
+    public static let sideSymbolsT9Key = "side_symbols_t9"
+    public static let sideSymbolsNumberKey = "side_symbols_number"
+    public static let recentSymbolsKey = "recentSymbols"
+    public static let recentEmojisKey = "cayboard.ios.recentEmojis"
+    public static let t9SideSymbolsDefault = ["，", "。", "？", "！", "…", "～", "、", "：", "“", "”", "；", "（", "）"]
+    public static let defaultToolbarButtonsKey = "cayboard.ios.toolbarButtons"
+    public static let defaultToolbarButtons = ["emoji", "clipboard", "translate", "voice"]
+    public static let candidateCommentsKey = "cayboard.ios.candidateComments"
+    public static let candidatePageSizeKey = "cayboard.ios.candidatePageSize"
+    public static let smartPredictionEnabledKey = "cayboard.ios.smartPredictionEnabled"
+    public static let punctuationFullWidthKey = "cayboard.ios.punctuationFullWidth"
+    public static let punctuationCommitsCandidateKey = "cayboard.ios.punctuationCommitsCandidate"
+    public static let appGroupIDKey = "cayboard.ios.appGroupID"
+}
+
+public struct KeyboardSymbolCategory: Equatable, Identifiable, Sendable {
+    public let id: String
+    public let name: String
+    public let symbols: [String]
+    public init(id: String, name: String, symbols: [String]) {
+        self.id = id
+        self.name = name
+        self.symbols = symbols
+    }
+}
+
+/// The canonical Android symbol catalog is exported into the keyboard bundle by scripts/sync-ios-symbol-catalog.py.
+public enum CayboardSymbolCatalog {
+    public static func load(from text: String) -> [KeyboardSymbolCategory] {
+        var order: [String] = []
+        var names: [String: String] = [:]
+        var symbols: [String: [String]] = [:]
+        for line in text.split(whereSeparator: \.isNewline) {
+            let columns = line.split(separator: "\t", maxSplits: 2, omittingEmptySubsequences: false)
+            guard columns.count == 3 else { continue }
+            let id = String(columns[0])
+            if symbols[id] == nil { order.append(id); symbols[id] = [] }
+            names[id] = String(columns[1])
+            symbols[id, default: []].append(String(columns[2]))
+        }
+        return order.compactMap { id in
+            guard let name = names[id], let values = symbols[id] else { return nil }
+            return KeyboardSymbolCategory(id: id, name: name, symbols: values)
+        }
+    }
 }
 
 public struct KeyboardKey: Equatable, Identifiable, Sendable {
@@ -147,7 +218,7 @@ public struct KeyboardKey: Equatable, Identifiable, Sendable {
 public enum NineKeyLayout {
     public static let rows: [[KeyboardKey]] = [
         [
-            KeyboardKey(title: "1", subtitle: "，。?!", action: .insert("1")),
+            KeyboardKey(title: "1", subtitle: "分词", action: .insert("1")),
             KeyboardKey(title: "2", subtitle: "ABC", action: .insert("2")),
             KeyboardKey(title: "3", subtitle: "DEF", action: .insert("3")),
         ],
@@ -161,16 +232,22 @@ public enum NineKeyLayout {
             KeyboardKey(title: "8", subtitle: "TUV", action: .insert("8")),
             KeyboardKey(title: "9", subtitle: "WXYZ", action: .insert("9")),
         ],
-        bottomRow(hasNextCandidate: false),
+        [
+            KeyboardKey(title: "!@#", action: .toggleSymbols),
+            KeyboardKey(title: "中/英", action: .toggleLanguage),
+            KeyboardKey(title: "空格", action: .space),
+            KeyboardKey(title: "123", action: .toggleNumbers),
+        ],
     ]
 
     public static func bottomRow(hasNextCandidate: Bool) -> [KeyboardKey] {
         [
-            KeyboardKey(title: "?123", action: .toggleSymbols),
+            KeyboardKey(title: "!@#", action: .toggleSymbols),
             KeyboardKey(title: "中/英", action: .toggleLanguage),
+            KeyboardKey(title: "空格", action: .space),
+            KeyboardKey(title: "123", action: .toggleNumbers),
             KeyboardKey(title: "0", subtitle: hasNextCandidate ? "下一项" : "",
                         action: hasNextCandidate ? .nextCandidate : .insert("0")),
-            KeyboardKey(title: "空格", action: .space),
             KeyboardKey(title: "⌫", action: .deleteBackward),
             KeyboardKey(title: "↵", action: .newline),
         ]
@@ -188,9 +265,12 @@ public enum SymbolsKeyboardLayout {
         ["*", "\"", "'", ":", ";", "!", "?", "，", "。"].map {
             KeyboardKey(title: $0, action: .insert($0))
         },
-        NineKeyLayout.bottomRow(hasNextCandidate: false).map { key in
-            key.action == .toggleSymbols ? KeyboardKey(title: "ABC", action: .toggleSymbols) : key
-        },
+        [
+            KeyboardKey(title: "ABC", action: .toggleSymbols),
+            KeyboardKey(title: "空格", action: .space),
+            KeyboardKey(title: "⌫", action: .deleteBackward),
+            KeyboardKey(title: "↵", action: .newline),
+        ],
     ]
 }
 
@@ -221,4 +301,8 @@ public struct InputEngineUpdate: Equatable, Sendable {
 public protocol CayboardInputEngine: Sendable {
     func apply(_ command: InputEngineCommand, editorContext: InputEditorContext) async throws -> InputEngineUpdate
     func commit(_ candidate: CandidateSelection, editorContext: InputEditorContext) async throws -> CandidateCommitResult
+    func selectT9Pinyin(at index: Int, revision: UInt64) async throws -> InputEngineUpdate
+    func setTraditional(enabled: Bool) async throws -> InputEngineUpdate
+    func setASCII(enabled: Bool) async throws -> InputEngineUpdate
+    func selectSchema(_ schemaID: String) async throws -> InputEngineUpdate
 }

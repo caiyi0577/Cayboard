@@ -18,6 +18,10 @@
 	<dict>
 		<key>NSExtensionAttributes</key>
 		<dict>
+			<key>IsAutomaticCapitalizationEnabled</key>
+			<true/>
+			<key>IsAutomaticPeriodInsertionEnabled</key>
+			<false/>
 			<key>IsASCIICapable</key>
 			<true/>
 			<key>PrefersRightToLeft</key>

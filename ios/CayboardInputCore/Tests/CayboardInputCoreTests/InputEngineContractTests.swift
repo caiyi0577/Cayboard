@@ -59,16 +59,34 @@ final class InputEngineContractTests: XCTestCase {
         XCTAssertEqual(key8.action, .insert("8"))
         XCTAssertEqual(key8.subtitle, "TUV")
         XCTAssertEqual(NineKeyLayout.bottomRow(hasNextCandidate: false).map(\.action), [
-            .toggleSymbols, .toggleLanguage, .insert("0"), .space, .deleteBackward, .newline,
+            .toggleSymbols, .toggleLanguage, .space, .toggleNumbers, .insert("0"), .deleteBackward, .newline,
         ])
-        XCTAssertEqual(NineKeyLayout.bottomRow(hasNextCandidate: true)[2].action, .nextCandidate)
-        XCTAssertEqual(NineKeyLayout.bottomRow(hasNextCandidate: true)[2].subtitle, "下一项")
+        XCTAssertEqual(NineKeyLayout.bottomRow(hasNextCandidate: true)[4].action, .nextCandidate)
+        XCTAssertEqual(NineKeyLayout.bottomRow(hasNextCandidate: true)[4].subtitle, "下一项")
     }
 
     func testSymbolsLayoutProvidesDigitRowAndReturnsToNineKeyMode() {
         XCTAssertEqual(SymbolsKeyboardLayout.rows[0].map(\.title), Array("1234567890").map { String($0) })
         XCTAssertEqual(SymbolsKeyboardLayout.rows[3][0].title, "ABC")
         XCTAssertEqual(SymbolsKeyboardLayout.rows[3][0].action, .toggleSymbols)
+    }
+
+    func testAndroidSymbolCatalogLoadsOrderedCategories() {
+        let catalog = CayboardSymbolCatalog.load(from: "punctuationSymbols\t中\t，\npunctuationSymbols\t中\t。\nmath\t数\t±\n")
+        XCTAssertEqual(catalog.map(\.id), ["punctuationSymbols", "math"])
+        XCTAssertEqual(catalog.first?.symbols, ["，", "。"])
+        XCTAssertEqual(catalog.last?.name, "数")
+    }
+
+    func testT9RailOptionsExposeIdlePunctuationAndInputPinyin() {
+        let idle = InputComposition(revision: 1, decoderID: "t9_pinyin", input: "", preedit: "",
+            candidates: [], t9LeftPanelIdle: true)
+        let composing = InputComposition(revision: 2, decoderID: "t9_pinyin", input: "4663", preedit: "",
+            candidates: [], t9PinyinOptions: ["ni|2", "ming|4"], t9LeftPanelIdle: false)
+
+        XCTAssertTrue(idle.t9LeftPanelIdle)
+        XCTAssertEqual(composing.t9PinyinOptions, ["ni|2", "ming|4"])
+        XCTAssertFalse(composing.t9LeftPanelIdle)
     }
 
     func testEditorContextExposesDocumentTextAvailableToKeyboardExtensions() {
@@ -126,6 +144,32 @@ final class InputEngineContractTests: XCTestCase {
 
         XCTAssertEqual(ordered.map(\.text), ["的", "额", "鹅", "饿"])
         XCTAssertEqual(ordered.first?.selection, .remembered(revision: 6, text: "的", comment: "de"))
+    }
+
+    func testDurableOrderStillAppliesWhenImmediateMemoryIsDisabled() async {
+        let candidates = [
+            InputCandidate(selection: .engine(revision: 9, index: 0, text: "饿", comment: "e"), text: "饿", comment: "e"),
+            InputCandidate(selection: .engine(revision: 9, index: 1, text: "额", comment: "e"), text: "额", comment: "e"),
+            InputCandidate(selection: .engine(revision: 9, index: 2, text: "鹅", comment: "e"), text: "鹅", comment: "e"),
+        ]
+        let memory = CandidateChoiceMemory(fileURL: nil)
+        let result = await memory.order(candidates, decoderID: "t9_pinyin", input: "3",
+            durableOrder: ["鹅", "额"], enabled: false, durableOrderEnabled: true, revision: 9)
+        XCTAssertEqual(result.map(\.text), ["饿", "鹅", "额"])
+    }
+
+    func testImmediateMemoryRemainsActiveWhenBothLearningWritesAreDisabled() async {
+        let candidates = [
+            InputCandidate(selection: .engine(revision: 11, index: 0, text: "饿", comment: "e"), text: "饿", comment: "e"),
+            InputCandidate(selection: .engine(revision: 11, index: 1, text: "额", comment: "e"), text: "额", comment: "e"),
+        ]
+        let memory = CandidateChoiceMemory(fileURL: nil)
+        await memory.remember(decoderID: "t9_pinyin", input: "3",
+                              candidate: RememberedCandidate(text: "额", comment: "e"))
+        let ordered = await memory.order(candidates, decoderID: "t9_pinyin", input: "3",
+            durableOrder: [], enabled: false, durableOrderEnabled: false, revision: 11)
+        XCTAssertEqual(ordered.map(\.text), ["额", "饿"])
+        XCTAssertEqual(ordered.first?.selection, .remembered(revision: 11, text: "额", comment: "e"))
     }
 
     func testChoiceMemoryPersistsPerDecoderAndInput() async throws {

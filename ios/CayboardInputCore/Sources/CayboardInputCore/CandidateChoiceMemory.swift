@@ -45,17 +45,20 @@ public actor CandidateChoiceMemory {
         durableOrder: [String],
         enabled: Bool,
         firstCandidateIsImmediateMemory: Bool = true,
+        durableOrderEnabled: Bool = true,
         revision: UInt64 = 0
     ) -> [InputCandidate] {
-        guard enabled, !decoderID.isEmpty, !input.isEmpty else { return candidates }
+        guard !decoderID.isEmpty, !input.isEmpty else { return candidates }
         let remembered = snapshot.choices[key(decoderID: decoderID, input: input)]
+        let immediateFirst = enabled && firstCandidateIsImmediateMemory
+        let previous = immediateFirst ? remembered : (candidates.first.map {
+            RememberedCandidate(text: $0.text, comment: $0.comment)
+        })
         return CandidateOrdering.order(
             candidates,
-            previous: firstCandidateIsImmediateMemory ? remembered : candidates.first.map {
-                RememberedCandidate(text: $0.text, comment: $0.comment)
-            },
-            durableOrder: durableOrder,
-            firstCandidateIsImmediateMemory: firstCandidateIsImmediateMemory,
+            previous: previous,
+            durableOrder: durableOrderEnabled ? durableOrder : [],
+            firstCandidateIsImmediateMemory: immediateFirst,
             revision: revision
         )
     }
@@ -137,7 +140,7 @@ public enum CandidateOrdering {
         }
         guard let first else { return candidates }
 
-        let remaining = candidates.filter { $0.text != first.text }
+        let remaining = candidates.filter { $0.text != first.text || $0.comment != first.comment }
         let tailOrder = durableOrder.filter { $0 != first.text }
         let ranks = Dictionary(
             tailOrder.enumerated().map { ($0.element, $0.offset) },

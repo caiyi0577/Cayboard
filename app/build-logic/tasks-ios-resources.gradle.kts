@@ -172,8 +172,8 @@ translator:
         }
         val defaultOutput = File(root, "default.yaml").apply {
             writeText(defaultYaml
-                .replace(schemaList, "schema_list:\n  - schema: t9_pinyin\n")
-                .replace(defaultMenu, "menu:\n  page_size: 9\n"), Charsets.UTF_8)
+                .replace(schemaList, "schema_list:\n  - schema: t9_pinyin\n  - schema: cayboard_pinyin\n  - schema: cayboard_t9_english\n")
+                .replace(defaultMenu, "menu:\n  page_size: 20\n"), Charsets.UTF_8)
         }
         selected["shared/default.yaml"] = defaultOutput
         val openccDir = File(root, "opencc").apply { mkdirs() }

@@ -156,7 +156,7 @@ jobs:
               pathlib.Path("ios/Cayboard.entitlements"),
               pathlib.Path("ios/CayboardKeyboard.entitlements"),
               pathlib.Path("ios/CayboardHost/OfflineResourceInstaller.swift"),
-              pathlib.Path("ios/CayboardInputCore/Sources/CayboardKeyboardExtension/KeyboardViewController.swift"),
+              pathlib.Path("ios/CayboardInputCore/Sources/CayboardInputCore/InputEngineContract.swift"),
           ]
           for path in files:
               text = path.read_text(encoding="utf-8")

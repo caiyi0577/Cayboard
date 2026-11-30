@@ -86,6 +86,8 @@ struct CayboardEngineHandle {
     std::vector<CayboardInputCandidate> candidateViews;
     std::vector<std::string> durableOrder;
     std::vector<const char*> durableOrderViews;
+    std::vector<std::string> t9PinyinOptions;
+    std::vector<const char*> t9PinyinOptionViews;
     std::vector<std::string> queriedDurableOrder;
     std::vector<const char*> queriedDurableOrderViews;
     uint64_t revision = 0;
@@ -95,6 +97,7 @@ struct CayboardEngineHandle {
     bool hasNextPage = false;
     bool hasPreviousPage = false;
     bool hasNextCandidate = false;
+    bool t9LeftPanelIdle = true;
     bool maintenanceMode = false;
     int highlightedCandidateIndex = 0;
     bool apiSetup = false;
@@ -153,6 +156,7 @@ std::string BundleRevision(const std::string& sharedDirectory) {
 bool IsT9Schema(const std::string& schema) {
     constexpr const char* suffix = "_t9";
     return schema == kT9Schema ||
+        schema == "cayboard_pinyin" ||
         (schema.size() > 4 && schema.compare(schema.size() - 3, 3, suffix) == 0);
 }
 
@@ -321,10 +325,21 @@ bool ReadSnapshot(CayboardEngineHandle* engine) {
         engine->api->get_option(engine->session, "traditionalization") != False;
     engine->hasNextCandidate = engine->highlightedCandidateIndex + 1 <
         static_cast<int>(engine->candidates.size()) || engine->hasNextPage;
-    if (IsT9Schema(engine->schema) && engine->t9PartialTexts.empty()) {
+    if (engine->schema == kT9Schema && engine->t9PartialTexts.empty()) {
         const std::string lookupKey = rime::T9DigitUserDict::BuildLookupKey(engine->input);
         for (const auto& entry : rime::T9DigitUserDict::Instance().Lookup(lookupKey, 64)) {
             if (!entry.text.empty()) engine->durableOrder.push_back(entry.text);
+        }
+    }
+    engine->t9PinyinOptions.clear();
+    engine->t9LeftPanelIdle = true;
+    if (engine->schema == kT9Schema) {
+        if (auto* processor = rime::T9ProcessorRequire()) {
+            rime::LeftPanelStateData panel;
+            processor->GetLeftPanelState(panel);
+            engine->t9LeftPanelIdle = panel.state == rime::LeftPanelStateData::State::kIdle;
+            if (!panel.panel_digits.empty())
+                processor->GetFirstSyllableOptions(panel.panel_digits, 20, engine->t9PinyinOptions);
         }
     }
     return true;
@@ -369,6 +384,13 @@ void Publish(CayboardEngineHandle* engine, CayboardInputUpdate* update) {
     update->learning_text = engine->learningText.c_str();
     update->learning_comment = engine->learningComment.c_str();
     update->learning_pinyin = engine->learningPinyin.c_str();
+    engine->t9PinyinOptionViews.clear();
+    engine->t9PinyinOptionViews.reserve(engine->t9PinyinOptions.size());
+    for (const auto& value : engine->t9PinyinOptions) engine->t9PinyinOptionViews.push_back(value.c_str());
+    update->t9_pinyin_options = engine->t9PinyinOptionViews.empty() ? nullptr : engine->t9PinyinOptionViews.data();
+    update->t9_pinyin_option_count = engine->t9PinyinOptionViews.size();
+    update->t9_left_panel_idle = engine->t9LeftPanelIdle;
+    update->is_partial_t9 = IsT9Schema(engine->schema) && !engine->t9PartialTexts.empty();
 }
 
 bool ConfigureRuntime(RimeApi* api, const std::string& userDirectory,
@@ -407,6 +429,14 @@ bool ConfigureRuntime(RimeApi* api, const std::string& userDirectory,
     api->initialize(traits);
     ConfigureSyncDirectory(userDirectory);
     return true;
+}
+
+void ApplyPageSize(RimeApi* api, const std::string& schema, int pageSize) {
+    if (!api || !api->schema_open || !api->config_set_int || !api->config_close || pageSize < 1) return;
+    RimeConfig config{};
+    if (!api->schema_open(schema.c_str(), &config)) return;
+    api->config_set_int(&config, "menu/page_size", pageSize);
+    api->config_close(&config);
 }
 
 void ReadUserLearning(CayboardEngineHandle* engine, const CayboardInputCommand* command) {
@@ -546,6 +576,25 @@ int32_t ApplyCommand(CayboardEngineHandle* engine, const CayboardInputCommand* c
                 engine->t9BaseContext.clear();
             }
             break;
+        case CAYBOARD_COMMAND_SET_ASCII_MODE: {
+            const bool enabled = CopyCString(command->text) == "1";
+            engine->api->set_option(engine->session, "ascii_mode", enabled ? True : False);
+            if (IsT9Schema(engine->schema)) {
+                engine->t9OriginalInput.clear();
+                engine->t9PartialTexts.clear();
+                engine->t9PartialPinyins.clear();
+                engine->t9BaseContext.clear();
+            }
+            break;
+        }
+        case CAYBOARD_COMMAND_SET_PAGE_SIZE: {
+            const int pageSize = std::max(1, std::atoi(command->text ? command->text : "20"));
+            ApplyPageSize(engine->api, engine->schema, pageSize);
+            auto session = rime::Service::instance().GetSession(static_cast<rime::SessionId>(engine->session));
+            if (session && session->schema() && session->schema()->page_size() != pageSize)
+                session->ApplySchema(new rime::Schema(engine->schema));
+            break;
+        }
         case CAYBOARD_COMMAND_TOGGLE_TRADITIONAL:
             engine->traditional = !engine->traditional;
             engine->api->set_option(engine->session, "traditionalization",
@@ -756,6 +805,8 @@ void cayboard_engine_set_traditional_mode(CayboardEngineHandle* engine, int32_t 
     if (!engine || !engine->initialized || !engine->api->set_option) return;
     std::lock_guard<std::mutex> lock(engine->mutex);
     engine->api->set_option(engine->session, "traditionalization", enabled ? True : False);
+    engine->traditional = enabled != 0;
+    SaveTraditionalPreference(engine, engine->traditional);
     ReadSnapshot(engine);
     AdvanceRevision(engine);
 }
@@ -770,6 +821,19 @@ int32_t cayboard_engine_apply_utf8(CayboardEngineHandle* engine, CayboardCommand
     CayboardInputUpdate update{};
     const int32_t result = cayboard_engine_apply(engine, &input, &update, error_buffer, error_buffer_size);
     return result;
+}
+
+int32_t cayboard_engine_select_schema_utf8(CayboardEngineHandle* engine, const char* schema,
+                                            char* error_buffer, size_t error_buffer_size) {
+    if (!schema || !*schema) {
+        SetError(error_buffer, error_buffer_size, "schema id is required");
+        return 0;
+    }
+    CayboardInputCommand command{};
+    command.command = CAYBOARD_COMMAND_SELECT_SCHEMA;
+    command.text = schema;
+    CayboardInputUpdate update{};
+    return cayboard_engine_apply(engine, &command, &update, error_buffer, error_buffer_size);
 }
 
 int32_t cayboard_engine_get_durable_candidate_order_utf8(
@@ -998,6 +1062,59 @@ int32_t cayboard_engine_commit_utf8(CayboardEngineHandle* engine,
                                   error_buffer, error_buffer_size);
 }
 
+int32_t cayboard_engine_snapshot(CayboardEngineHandle* engine, CayboardInputUpdate* update,
+                                 char* error_buffer, size_t error_buffer_size) {
+    if (error_buffer && error_buffer_size) error_buffer[0] = '\0';
+    if (!engine || !update || !engine->initialized) {
+        SetError(error_buffer, error_buffer_size, "invalid engine or snapshot output");
+        return 0;
+    }
+    std::lock_guard<std::mutex> lock(engine->mutex);
+    std::memset(update, 0, sizeof(*update));
+    Publish(engine, update);
+    return 1;
+}
+
+int32_t cayboard_engine_select_t9_pinyin_utf8(CayboardEngineHandle* engine, uint64_t revision,
+                                               int32_t option_index, CayboardInputUpdate* update,
+                                               char* error_buffer, size_t error_buffer_size) {
+    if (error_buffer && error_buffer_size) error_buffer[0] = '\0';
+    if (!engine || !update || !engine->initialized || option_index < 0) {
+        SetError(error_buffer, error_buffer_size, "invalid T9 pinyin selection");
+        return 0;
+    }
+    std::lock_guard<std::mutex> lock(engine->mutex);
+    std::memset(update, 0, sizeof(*update));
+    if (revision != engine->revision || !IsT9Schema(engine->schema) ||
+        static_cast<size_t>(option_index) >= engine->t9PinyinOptions.size()) {
+        SetError(error_buffer, error_buffer_size, "T9 pinyin selection is stale");
+        return 0;
+    }
+    const auto& encoded = engine->t9PinyinOptions[static_cast<size_t>(option_index)];
+    const auto separator = encoded.rfind('|');
+    if (separator == std::string::npos || separator == 0) {
+        SetError(error_buffer, error_buffer_size, "invalid T9 pinyin option");
+        return 0;
+    }
+    int digitLength = 0;
+    try { digitLength = std::stoi(encoded.substr(separator + 1)); }
+    catch (...) { SetError(error_buffer, error_buffer_size, "invalid T9 pinyin length"); return 0; }
+    auto* processor = rime::T9ProcessorRequire();
+    if (!processor || digitLength <= 0) {
+        SetError(error_buffer, error_buffer_size, "T9 pinyin processor is unavailable");
+        return 0;
+    }
+    processor->SelectPinyinDirect(encoded.substr(0, separator), digitLength);
+    processor->FlushEngineInput();
+    AdvanceRevision(engine);
+    if (!ReadSnapshot(engine)) {
+        SetError(error_buffer, error_buffer_size, "Rime session was lost after pinyin selection");
+        return 0;
+    }
+    Publish(engine, update);
+    return 1;
+}
+
 uint64_t cayboard_engine_revision(const CayboardEngineHandle* engine) { return engine ? engine->revision : 0; }
 const char* cayboard_engine_decoder_id(const CayboardEngineHandle* engine) { return engine ? engine->schema.c_str() : ""; }
 const char* cayboard_engine_input(const CayboardEngineHandle* engine) { return engine ? engine->input.c_str() : ""; }
@@ -1168,6 +1285,11 @@ int32_t cayboard_engine_prepare(const char* user_data_dir, const char* shared_da
         setupComplete = false;
         if (persistedUserID.empty())
             throw std::runtime_error("Rime did not create an installation identity");
+        for (const char* schema : {kT9Schema, "cayboard_pinyin"}) {
+            const auto prism = std::filesystem::path(stagingDirectory) / (std::string(schema) + ".prism.bin");
+            if (!std::filesystem::is_regular_file(prism))
+                throw std::runtime_error(std::string("Rime did not build the ") + schema + " keyboard schema");
+        }
         const auto installationIDPath =
             std::filesystem::path(userDirectory).parent_path() / "installation.id";
         const auto pendingIDPath = installationIDPath.string() + ".tmp";

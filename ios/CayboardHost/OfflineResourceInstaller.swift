@@ -1,4 +1,5 @@
 import CryptoKit
+import CayboardInputCore
 import CayboardNativeBridge
 import Foundation
 
@@ -21,11 +22,19 @@ public enum OfflineResourceInstallerError: Error, LocalizedError {
 }
 
 public struct OfflineResourceInstaller {
-    public static let appGroupIdentifier = "group.com.cayboard.shared"
+    public static let appGroupIdentifier = CayboardKeyboardSettings.appGroupIdentifier
 
     private typealias FileDigest = (digest: String, size: UInt64)
 
     public init() {}
+
+    public static func bundleSizeDescription(bundle: Bundle = .main) -> String {
+        guard let archive = bundle.url(forResource: "CayboardNineKeyResources", withExtension: "zip"),
+              let size = try? archive.resourceValues(forKeys: [.fileSizeKey]).fileSize else {
+            return "离线九键拼音词库与 OpenCC 转换数据"
+        }
+        return String(format: "离线九键拼音词库 · %.0f MiB", Double(size) / 1_048_576)
+    }
 
     /// Checks the published installation without re-hashing the 767 MiB resource
     /// package on every app launch. The bundle is fully verified while installing.
@@ -137,8 +146,9 @@ public struct OfflineResourceInstaller {
     private func validatedBuild(_ userDirectory: URL, revision: String) -> URL? {
         let build = userDirectory.appendingPathComponent("builds", isDirectory: true)
             .appendingPathComponent(revision, isDirectory: true)
-        let required = ["t9_pinyin.prism.bin", "cayboard_pinyin.table.bin", "cayboard_t9_english.prism.bin",
-                       "cayboard_t9_english.table.bin", "t9_pinyin.schema.yaml"]
+        let required = ["t9_pinyin.prism.bin", "cayboard_pinyin.prism.bin", "cayboard_pinyin.table.bin",
+                       "cayboard_t9_english.prism.bin", "cayboard_t9_english.table.bin", "t9_pinyin.schema.yaml",
+                       "cayboard_t9_english.schema.yaml"]
         guard required.allSatisfy({ FileManager.default.fileExists(atPath: build.appendingPathComponent($0).path) })
         else { return nil }
         return build

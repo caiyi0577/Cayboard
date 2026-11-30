@@ -70,7 +70,7 @@ public final class NativeCayboardInputEngine: CayboardInputEngine, @unchecked Se
             .appendingPathComponent(revision, isDirectory: true)
         let requiredBuildFiles = ["t9_pinyin.prism.bin", "cayboard_pinyin.table.bin",
                                   "cayboard_t9_english.prism.bin", "cayboard_t9_english.table.bin",
-                                  "t9_pinyin.schema.yaml"]
+                                  "t9_pinyin.schema.yaml", "cayboard_pinyin.prism.bin"]
         guard requiredBuildFiles.allSatisfy({ FileManager.default.fileExists(atPath: buildDirectory.appendingPathComponent($0).path) }) else {
             throw NativeCayboardInputEngineError.initializationFailed(
                 "Offline dictionaries are not prepared. Open Cayboard to prepare them first."
@@ -130,6 +130,54 @@ public final class NativeCayboardInputEngine: CayboardInputEngine, @unchecked Se
         try await onQueue { engine in try self.commitLocked(engine, candidate, editorContext) }
     }
 
+    public func selectT9Pinyin(at index: Int, revision: UInt64) async throws -> InputEngineUpdate {
+        try await onQueue { engine in
+            var error = nativeErrorBuffer()
+            var update = CayboardInputUpdate()
+            let status = try withError(&error) { buffer in
+                Int32(cayboard_engine_select_t9_pinyin_utf8(
+                    engine, revision, Int32(index), &update, buffer.baseAddress!, buffer.count
+                ))
+            }
+            guard status != 0 else { throw self.commandError(error) }
+            return self.snapshot(update)
+        }
+    }
+
+    public func setTraditional(enabled: Bool) async throws -> InputEngineUpdate {
+        try await onQueue { engine in
+            cayboard_engine_set_traditional_mode(engine, enabled ? 1 : 0)
+            return self.snapshot(engine)
+        }
+    }
+
+    public func setASCII(enabled: Bool) async throws -> InputEngineUpdate {
+        try await onQueue { engine in
+            var error = nativeErrorBuffer()
+            let status = try withError(&error) { buffer in
+                (enabled ? "1" : "0").withCString { value in
+                    Int32(cayboard_engine_apply_utf8(engine, CAYBOARD_COMMAND_SET_ASCII_MODE, value, nil,
+                                                     buffer.baseAddress!, buffer.count))
+                }
+            }
+            guard status != 0 else { throw self.commandError(error) }
+            return self.snapshot(engine)
+        }
+    }
+
+    public func selectSchema(_ schemaID: String) async throws -> InputEngineUpdate {
+        try await onQueue { engine in
+            var error = nativeErrorBuffer()
+            let status = try withError(&error) { buffer in
+                schemaID.withCString { schema in
+                    Int32(cayboard_engine_select_schema_utf8(engine, schema, buffer.baseAddress!, buffer.count))
+                }
+            }
+            guard status != 0 else { throw self.commandError(error) }
+            return self.snapshot(engine)
+        }
+    }
+
     private func onQueue<T: Sendable>(
         _ operation: @escaping @Sendable (OpaquePointer) throws -> T
     ) async throws -> T {
@@ -168,8 +216,21 @@ public final class NativeCayboardInputEngine: CayboardInputEngine, @unchecked Se
         case .nextPage: status = try simple(engine, CAYBOARD_COMMAND_NEXT_PAGE, editor, &error)
         case .commitComposition: status = try simple(engine, CAYBOARD_COMMAND_COMMIT, editor, &error)
         case .clearComposition: status = try simple(engine, CAYBOARD_COMMAND_CLEAR, editor, &error)
-        case .toggleASCII: status = try simple(engine, CAYBOARD_COMMAND_TOGGLE_ASCII, editor, &error)
+        case .toggleASCII:
+            status = try withError(&error) { buffer in
+                ("1").withCString { value in
+                    Int32(cayboard_engine_apply_utf8(engine, CAYBOARD_COMMAND_SET_ASCII_MODE, value, nil,
+                                                     buffer.baseAddress!, buffer.count))
+                }
+            }
         case .toggleTraditional: status = try simple(engine, CAYBOARD_COMMAND_TOGGLE_TRADITIONAL, editor, &error)
+        case let .setPageSize(size):
+            status = try withError(&error) { buffer in
+                String(size).withCString { value in
+                    Int32(cayboard_engine_apply_utf8(engine, CAYBOARD_COMMAND_SET_PAGE_SIZE, value, nil,
+                                                     buffer.baseAddress!, buffer.count))
+                }
+            }
         case .toggleSymbols: status = try simple(engine, CAYBOARD_COMMAND_TOGGLE_SYMBOLS, editor, &error)
         case .space: status = try simple(engine, CAYBOARD_COMMAND_SPACE, editor, &error)
         case .newline: status = try simple(engine, CAYBOARD_COMMAND_NEWLINE, editor, &error)
@@ -244,49 +305,65 @@ public final class NativeCayboardInputEngine: CayboardInputEngine, @unchecked Se
     }
 
     private func snapshot(_ engine: OpaquePointer) -> InputEngineUpdate {
-        let count = Int(cayboard_engine_candidate_count(engine))
+        var error = nativeErrorBuffer()
+        var update = CayboardInputUpdate()
+        guard let result = try? withError(&error, { buffer in
+            Int32(cayboard_engine_snapshot(engine, &update, buffer.baseAddress!, buffer.count))
+        }), result != 0 else {
+            return InputEngineUpdate(composition: emptyComposition(decoderID: ""))
+        }
+        return snapshot(update)
+    }
+
+    private func snapshot(_ update: CayboardInputUpdate) -> InputEngineUpdate {
+        let count = Int(update.candidate_count)
         let candidates = (0..<count).map { index -> InputCandidate in
-            let text = string(cayboard_engine_candidate_text(engine, index))
-            let comment = string(cayboard_engine_candidate_comment(engine, index))
+            let nativeCandidate = update.candidates!.advanced(by: index).pointee
+            let text = string(nativeCandidate.text)
+            let comment = string(nativeCandidate.comment)
             let selection: CandidateSelection
-            if cayboard_engine_candidate_kind(engine, index) == CAYBOARD_SELECTION_REMEMBERED.rawValue {
-                selection = .remembered(revision: cayboard_engine_candidate_revision(engine, index), text: text, comment: comment)
+            if nativeCandidate.selection_kind == CAYBOARD_SELECTION_REMEMBERED.rawValue {
+                selection = .remembered(revision: nativeCandidate.revision, text: text, comment: comment)
             } else {
-                selection = .engine(revision: cayboard_engine_candidate_revision(engine, index),
-                                    index: Int(cayboard_engine_candidate_index(engine, index)),
+                selection = .engine(revision: nativeCandidate.revision,
+                                    index: Int(nativeCandidate.candidate_index),
                                     text: text, comment: comment)
             }
             return InputCandidate(selection: selection, text: text, comment: comment)
         }
-        let durableCount = Int(cayboard_engine_candidate_order_count(engine))
-        let durable = (0..<durableCount).map { string(cayboard_engine_candidate_order_at(engine, $0)) }
-        let decoderID = string(cayboard_engine_decoder_id(engine))
-        let input = string(cayboard_engine_input(engine))
+        let durableCount = Int(update.candidate_order_count)
+        let durable = (0..<durableCount).map { string(update.candidate_order!.advanced(by: $0).pointee) }
+        let pinyinCount = Int(update.t9_pinyin_option_count)
+        let pinyinOptions = (0..<pinyinCount).map { string(update.t9_pinyin_options!.advanced(by: $0).pointee) }
+        let decoderID = string(update.decoder_id)
+        let input = string(update.input)
         let composition = InputComposition(
-            revision: cayboard_engine_revision(engine), decoderID: decoderID,
-            input: input, preedit: string(cayboard_engine_preedit(engine)), candidates: candidates,
-            hasNextCandidate: cayboard_engine_has_next_candidate(engine) != 0,
-            hasPreviousPage: cayboard_engine_has_previous_page(engine) != 0,
-            hasNextPage: cayboard_engine_has_next_page(engine) != 0,
-            isMaintenanceMode: cayboard_engine_is_maintenance_mode(engine) != 0,
-            isASCII: cayboard_engine_is_ascii(engine) != 0,
-            isTraditional: cayboard_engine_is_traditional(engine) != 0,
-            isPartialT9: cayboard_engine_is_partial_t9(engine) != 0
+            revision: update.revision, decoderID: decoderID,
+            input: input, preedit: string(update.preedit), candidates: candidates,
+            hasNextCandidate: update.has_next_candidate != 0,
+            hasPreviousPage: update.has_previous_page != 0,
+            hasNextPage: update.has_next_page != 0,
+            isMaintenanceMode: update.is_maintenance_mode != 0,
+            isASCII: update.is_ascii != 0,
+            isTraditional: update.is_traditional != 0,
+            isPartialT9: update.is_partial_t9 != 0,
+            t9PinyinOptions: pinyinOptions,
+            t9LeftPanelIdle: update.t9_left_panel_idle != 0
         )
         let learning: CandidateLearningEvent?
-        if cayboard_engine_has_candidate_learning(engine) != 0 {
-            let learningDecoder = string(cayboard_engine_learning_decoder_id(engine))
+        if update.has_candidate_learning_event != 0 {
+            let learningDecoder = string(update.learning_decoder_id)
             learning = CandidateLearningEvent(
                 decoderID: learningDecoder,
-                input: string(cayboard_engine_learning_input(engine)),
-                candidate: RememberedCandidate(text: string(cayboard_engine_learning_text(engine)),
-                                               comment: string(cayboard_engine_learning_pinyin(engine)).isEmpty
-                                                   ? string(cayboard_engine_learning_comment(engine))
-                                                   : string(cayboard_engine_learning_pinyin(engine)))
+                input: string(update.learning_input),
+                candidate: RememberedCandidate(text: string(update.learning_text),
+                                               comment: string(update.learning_pinyin).isEmpty
+                                                   ? string(update.learning_comment)
+                                                   : string(update.learning_pinyin))
             )
         } else { learning = nil }
         return InputEngineUpdate(composition: composition,
-            committedText: string(cayboard_engine_committed_text(engine)),
+            committedText: string(update.committed_text),
             candidateLearningEvent: learning, durableCandidateOrder: durable)
     }
 

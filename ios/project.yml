@@ -18,6 +18,14 @@ targets:
     platform: iOS
     sources:
       - path: CayboardHost
+        excludes:
+          - CayboardAppIcon.png
+    resources:
+      - path: CayboardHost/CayboardAppIcon.png
+      - path: ../app/src/main/assets/fixed-keyboard/dark/anjian.png
+        buildPhase: resources
+      - path: ../app/src/main/assets/fixed-keyboard/NOTICE.txt
+        buildPhase: resources
     dependencies:
       - package: CayboardInputCore
         product: CayboardInputCore

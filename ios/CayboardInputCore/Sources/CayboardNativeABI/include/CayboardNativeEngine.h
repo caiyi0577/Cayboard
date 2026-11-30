@@ -30,6 +30,8 @@ typedef enum CayboardCommand {
     CAYBOARD_COMMAND_NEWLINE = 11,
     CAYBOARD_COMMAND_LEARN_CANDIDATE = 13,
     CAYBOARD_COMMAND_SELECT_SCHEMA = 14,
+    CAYBOARD_COMMAND_SET_ASCII_MODE = 17,
+    CAYBOARD_COMMAND_SET_PAGE_SIZE = 18,
     CAYBOARD_COMMAND_TOGGLE_TRADITIONAL = 15,
     CAYBOARD_COMMAND_REFRESH = 16
 } CayboardCommand;
@@ -82,6 +84,10 @@ typedef struct CayboardInputUpdate {
     const char* learning_text;
     const char* learning_comment;
     const char* learning_pinyin;
+    const char* const* t9_pinyin_options;
+    size_t t9_pinyin_option_count;
+    uint8_t t9_left_panel_idle;
+    uint8_t is_partial_t9;
 } CayboardInputUpdate;
 
 /* All strings and candidate arrays in an update are owned by the engine handle and
@@ -131,6 +137,8 @@ int32_t cayboard_engine_apply_utf8(
     const char* text_before_cursor,
     char* error_buffer,
     size_t error_buffer_size);
+int32_t cayboard_engine_select_schema_utf8(CayboardEngineHandle* engine, const char* schema,
+                                          char* error_buffer, size_t error_buffer_size);
 int32_t cayboard_engine_get_durable_candidate_order_utf8(
     CayboardEngineHandle* engine,
     const char* input,
@@ -157,6 +165,15 @@ int32_t cayboard_engine_commit_utf8(
     const char* text_before_cursor,
     char* error_buffer,
     size_t error_buffer_size);
+int32_t cayboard_engine_select_t9_pinyin_utf8(
+    CayboardEngineHandle* engine,
+    uint64_t revision,
+    int32_t option_index,
+    CayboardInputUpdate* update,
+    char* error_buffer,
+    size_t error_buffer_size);
+int32_t cayboard_engine_snapshot(CayboardEngineHandle* engine, CayboardInputUpdate* update,
+                                char* error_buffer, size_t error_buffer_size);
 uint64_t cayboard_engine_revision(const CayboardEngineHandle* engine);
 const char* cayboard_engine_decoder_id(const CayboardEngineHandle* engine);
 const char* cayboard_engine_input(const CayboardEngineHandle* engine);

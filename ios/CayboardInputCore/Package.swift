@@ -24,7 +24,13 @@ let package = Package(
                 .linkedLibrary("c++"), .linkedLibrary("iconv"), .linkedLibrary("z"),
             ]
         ),
-        .target(name: "CayboardKeyboardExtension", dependencies: ["CayboardInputCore", "CayboardNativeBridge"]),
+        .target(
+            name: "CayboardKeyboardExtension",
+            dependencies: ["CayboardInputCore", "CayboardNativeBridge"],
+            resources: [
+                .process("Resources"),
+            ]
+        ),
         .testTarget(name: "CayboardInputCoreTests", dependencies: ["CayboardInputCore"]),
     ]
 )
