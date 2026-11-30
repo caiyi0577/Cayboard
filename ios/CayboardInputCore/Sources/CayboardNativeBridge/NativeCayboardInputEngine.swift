@@ -343,7 +343,7 @@ public final class NativeCayboardInputEngine: CayboardInputEngine, @unchecked Se
             let text = string(nativeCandidate.text)
             let comment = string(nativeCandidate.comment)
             let selection: CandidateSelection
-            if nativeCandidate.selection_kind == CAYBOARD_SELECTION_REMEMBERED.rawValue {
+            if nativeCandidate.selection_kind == CAYBOARD_SELECTION_REMEMBERED {
                 selection = .remembered(revision: nativeCandidate.revision, text: text, comment: comment)
             } else {
                 selection = .engine(revision: nativeCandidate.revision,
