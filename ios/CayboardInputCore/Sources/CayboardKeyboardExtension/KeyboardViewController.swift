@@ -124,14 +124,14 @@ open class KeyboardViewController: UIInputViewController {
                 let controller = Unmanaged<KeyboardViewController>.fromOpaque(observer).takeUnretainedValue()
                 Task { @MainActor in controller.readSettings() }
             },
-            CFNotificationName(CayboardKeyboardSettings.settingsChangedNotification as CFString), nil, .deliverImmediately
+            CayboardKeyboardSettings.settingsChangedNotification as CFString, nil, .deliverImmediately
         )
     }
 
     deinit {
         CFNotificationCenterRemoveObserver(CFNotificationCenterGetDarwinNotifyCenter(),
             Unmanaged.passUnretained(self).toOpaque(),
-            CFNotificationName(CayboardKeyboardSettings.settingsChangedNotification as CFString), nil)
+            CayboardKeyboardSettings.settingsChangedNotification as CFString, nil)
     }
 
     public override func viewWillAppear(_ animated: Bool) {
@@ -246,7 +246,8 @@ open class KeyboardViewController: UIInputViewController {
         guard let fontURL = Bundle.module.url(forResource: "NotoColorEmoji", withExtension: "ttf"),
               let provider = CGDataProvider(url: fontURL as CFURL), let font = CGFont(provider),
               CTFontManagerRegisterGraphicsFont(font, nil) else { return }
-        emojiFont = UIFont(name: font.postScriptName as String, size: 22)
+        guard let postScriptName = font.postScriptName else { return }
+        emojiFont = UIFont(name: postScriptName as String, size: 22)
     }
 
     private func loadSymbolData() {
@@ -1316,6 +1317,10 @@ open class KeyboardViewController: UIInputViewController {
             send(.insert(value))
             return
         }
+        guard let engine else {
+            send(.insert(value))
+            return
+        }
         isSentencePunctuationCandidateCommit = true
         let previous = commandTask
         commandTask = Task { [weak self, engine] in
@@ -1401,7 +1406,7 @@ open class KeyboardViewController: UIInputViewController {
         statusLabel.isHidden = message.isEmpty
         if !message.isEmpty {
             Task { [weak self] in
-                try? await Task.sleep(for: .seconds(3))
+                try? await Task.sleep(nanoseconds: 3_000_000_000)
                 guard self?.statusLabel.text == message else { return }
                 self?.statusLabel.isHidden = true
             }
