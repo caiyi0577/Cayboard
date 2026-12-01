@@ -488,6 +488,7 @@ open class KeyboardViewController: UIInputViewController {
         clear(digitGrid)
         clear(rightRail)
         clear(secondaryFooter)
+        leftRail.addArrangedSubview(leftOptionsScroll)
         secondaryPageRatio?.isActive = false
         let hasSecondaryFooter = page == .numbers || page == .symbols || page == .emoji
         secondaryFooter.isHidden = !hasSecondaryFooter
@@ -598,6 +599,7 @@ open class KeyboardViewController: UIInputViewController {
             leftOptionsStack.addArrangedSubview(key)
         }
         let symbols = makeControlKey("符号", title: "!@#") { [weak self] in self?.showSymbols() }
+        symbols.heightAnchor.constraint(equalToConstant: 44).isActive = true
         leftRail.addArrangedSubview(symbols)
     }
 
