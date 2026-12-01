@@ -209,7 +209,7 @@ jobs:
           transfer = root / "transfer"
           shutil.rmtree(transfer, ignore_errors=True)
           transfer.mkdir(parents=True)
-          chunk_size = 380 * 1024 * 1024
+          chunk_size = 300 * 1024 * 1024
           size = ipa.stat().st_size
           count = math.ceil(size / chunk_size)
           with ipa.open("rb") as source:
@@ -222,8 +222,8 @@ jobs:
               f"file=Cayboard.ipa\nsize={size}\nparts={count}\nchunk_size={chunk_size}\n",
               encoding="utf-8",
           )
-          if count != 2:
-              raise SystemExit(f"Expected exactly two IPA parts, got {count} for {size} bytes")
+          if count != 3:
+              raise SystemExit(f"Expected exactly three IPA parts, got {count} for {size} bytes")
           print(f"Split {ipa} ({size} bytes) into {count} parts of at most {chunk_size} bytes")
           PY
 
@@ -240,5 +240,13 @@ jobs:
         with:
           name: cayboard-ios-${{ inputs.signed && 'signed' || 'unsigned' }}-${{ github.run_number }}-part2
           path: ios/build/ipa/transfer/part-02/**
+          if-no-files-found: error
+          compression-level: 0
+
+      - name: Upload device IPA part 3
+        uses: actions/upload-artifact@v7
+        with:
+          name: cayboard-ios-${{ inputs.signed && 'signed' || 'unsigned' }}-${{ github.run_number }}-part3
+          path: ios/build/ipa/transfer/part-03/**
           if-no-files-found: error
           compression-level: 0
