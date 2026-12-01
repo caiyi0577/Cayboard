@@ -106,15 +106,15 @@ open class KeyboardViewController: UIInputViewController {
 
     public override func viewDidLoad() {
         super.viewDidLoad()
-        readSettings()
         view.backgroundColor = Skin.background
         view.tintColor = Skin.accent
         loadEmojiData()
         loadSymbolData()
+        buildKeyboard()
+        readSettings()
         keyboardHeightConstraint = view.heightAnchor.constraint(equalToConstant: keyboardHeight())
         keyboardHeightConstraint?.priority = .defaultHigh
         keyboardHeightConstraint?.isActive = true
-        buildKeyboard()
         configureDefaultEngineIfNeeded()
         CFNotificationCenterAddObserver(
             CFNotificationCenterGetDarwinNotifyCenter(),
