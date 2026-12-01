@@ -133,6 +133,7 @@ xcodebuild archive \
   -configuration Release \
   -destination 'generic/platform=iOS' \
   -archivePath "$ARCHIVE_OUTPUT/Cayboard.xcarchive" \
+  DEBUG_INFORMATION_FORMAT=dwarf-with-dsym \
   "${SIGNING_ARGS[@]}"
 
 APP="$ARCHIVE_OUTPUT/Cayboard.xcarchive/Products/Applications/Cayboard.app"

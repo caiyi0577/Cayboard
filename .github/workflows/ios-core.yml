@@ -205,6 +205,7 @@ jobs:
             ios/build/ipa/Cayboard-unsigned.ipa
             ios/build/ipa/signed/Cayboard.ipa
             ios/build/ipa/Cayboard.xcarchive/Info.plist
+            ios/build/ipa/Cayboard.xcarchive/dSYMs/CayboardKeyboard.appex.dSYM/**
             ios/build/ipa/Cayboard.xcarchive/Products/Applications/Cayboard.app/Info.plist
             ios/build/ipa/Cayboard.xcarchive/Products/Applications/Cayboard.app/PlugIns/CayboardKeyboard.appex/Info.plist
           if-no-files-found: error
