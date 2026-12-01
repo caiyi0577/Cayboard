@@ -113,7 +113,7 @@ open class KeyboardViewController: UIInputViewController {
         buildKeyboard()
         readSettings()
         keyboardHeightConstraint = view.heightAnchor.constraint(equalToConstant: keyboardHeight())
-        keyboardHeightConstraint?.priority = .defaultHigh
+        keyboardHeightConstraint?.priority = UILayoutPriority(999)
         keyboardHeightConstraint?.isActive = true
         configureDefaultEngineIfNeeded()
         CFNotificationCenterAddObserver(
@@ -225,7 +225,7 @@ open class KeyboardViewController: UIInputViewController {
     private func keyboardHeight() -> CGFloat {
         let storedPercent = UserDefaults(suiteName: Self.appGroupIdentifier)?.object(forKey: CayboardKeyboardSettings.keyboardHeightKey) as? Double ?? 32
         let percent = storedPercent > 0 ? storedPercent : 32
-        let screenHeight = max(UIScreen.main.bounds.height / UIScreen.main.scale, 600)
+        let screenHeight = max(UIScreen.main.bounds.height, 600)
         return min(max(screenHeight * CGFloat(percent) / 100, 230), screenHeight * 0.48)
     }
 
