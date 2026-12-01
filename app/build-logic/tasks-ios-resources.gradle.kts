@@ -13,7 +13,7 @@ val iosGrammar = layout.buildDirectory.file("generated/t9-grammar/cayboard_chine
 val prepareIosInputManifest by tasks.registering {
     group = "build setup"
     description = "Resolves only the offline resources required by the iOS nine-key schema."
-    dependsOn("prepareChineseDictionaries", "applyCayboardSourcePatches")
+    dependsOn("prepareChineseDictionaries")
     val sourceRoots = listOf(
         "cayboard_base" to file("src/main/assets/cayboard_base"),
         "cayboard_pinyin" to layout.buildDirectory.dir("generated/chinese-assets/cayboard_pinyin").get().asFile,

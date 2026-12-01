@@ -115,7 +115,7 @@ jobs:
               attempt=$((attempt + 1))
             done
           }
-          gradle_retry :app:prepareIosNineKeyResources
+          gradle_retry -p ios-resources :app:prepareIosNineKeyResources
 
       - name: Validate C ABI header
         run: |
@@ -137,7 +137,7 @@ jobs:
               attempt=$((attempt + 1))
             done
           }
-          gradle_retry help
+          gradle_retry -p ios-resources :app:tasks
 
       - name: Apply device profile App Group
         if: inputs.app_group_id != '' || github.event_name == 'push'
