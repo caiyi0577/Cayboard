@@ -509,7 +509,6 @@ open class KeyboardViewController: UIInputViewController {
             gridWidth = digitGrid.widthAnchor.constraint(equalTo: keyboardRows.widthAnchor, multiplier: 0.68)
             gridWidth?.isActive = true
             leftRail.addArrangedSubview(leftOptionsScroll)
-            leftOptionsScroll.heightAnchor.constraint(equalTo: leftRail.heightAnchor, multiplier: 0.75).isActive = true
             renderT9()
         case .qwerty:
             leftRail.isHidden = true
@@ -529,7 +528,6 @@ open class KeyboardViewController: UIInputViewController {
             } else {
                 gridWidth = digitGrid.widthAnchor.constraint(equalTo: keyboardRows.widthAnchor, multiplier: 0.68)
                 leftRail.addArrangedSubview(leftOptionsScroll)
-                leftOptionsScroll.heightAnchor.constraint(equalTo: leftRail.heightAnchor, multiplier: 0.75).isActive = true
                 renderNumberPad()
             }
             gridWidth?.isActive = true
