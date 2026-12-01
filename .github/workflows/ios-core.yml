@@ -212,19 +212,30 @@ jobs:
           chunk_size = 300 * 1024 * 1024
           size = ipa.stat().st_size
           count = math.ceil(size / chunk_size)
+          part_sizes = []
           with ipa.open("rb") as source:
               for index in range(count):
                   directory = transfer / f"part-{index + 1:02d}"
                   directory.mkdir()
+                  part_size = min(chunk_size, size - index * chunk_size)
+                  written = 0
                   with (directory / f"Cayboard.ipa.part{index + 1:02d}").open("wb") as output:
-                      shutil.copyfileobj(source, output, length=1024 * 1024)
+                      while written < part_size:
+                          chunk = source.read(min(1024 * 1024, part_size - written))
+                          if not chunk:
+                              raise SystemExit(f"Unexpected end of IPA while writing part {index + 1}")
+                          output.write(chunk)
+                          written += len(chunk)
+                  if written != part_size:
+                      raise SystemExit(f"Incorrect size for IPA part {index + 1}: {written} != {part_size}")
+                  part_sizes.append(written)
           (transfer / "part-01" / "manifest.txt").write_text(
               f"file=Cayboard.ipa\nsize={size}\nparts={count}\nchunk_size={chunk_size}\n",
               encoding="utf-8",
           )
           if count != 3:
               raise SystemExit(f"Expected exactly three IPA parts, got {count} for {size} bytes")
-          print(f"Split {ipa} ({size} bytes) into {count} parts of at most {chunk_size} bytes")
+          print(f"Split {ipa} ({size} bytes) into {count} parts: {part_sizes}")
           PY
 
       - name: Upload device IPA part 1
