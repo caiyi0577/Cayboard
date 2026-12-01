@@ -335,8 +335,8 @@ open class KeyboardViewController: UIInputViewController {
         configureToolbar()
         toolbarWidthCompact = toolbar.widthAnchor.constraint(equalTo: candidateBand.widthAnchor, multiplier: 0.52)
         toolbarWidthFull = toolbar.widthAnchor.constraint(equalTo: candidateBand.widthAnchor)
-        toolbarWidthCompact?.isActive = true
         candidateBand.addArrangedSubview(toolbar)
+        toolbarWidthCompact?.isActive = true
         root.addArrangedSubview(candidateBand)
 
         statusLabel.font = .systemFont(ofSize: 11)
