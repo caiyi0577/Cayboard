@@ -579,7 +579,6 @@ open class KeyboardViewController: UIInputViewController {
             number.widthAnchor.constraint(equalTo: bottom.widthAnchor, multiplier: 0.235),
         ])
         digitGrid.addArrangedSubview(bottom)
-        bottom.heightAnchor.constraint(equalTo: digitGrid.heightAnchor, multiplier: 0.25).isActive = true
         renderRightRail()
     }
 
@@ -747,7 +746,7 @@ open class KeyboardViewController: UIInputViewController {
                 row.addArrangedSubview(key)
             }
             for _ in values.count..<columns { row.addArrangedSubview(UIView()) }
-            row.heightAnchor.constraint(equalTo: scroll.heightAnchor, multiplier: 0.20).isActive = true
+            row.heightAnchor.constraint(equalToConstant: 44).isActive = true
             grid.addArrangedSubview(row)
         }
         digitGrid.addArrangedSubview(scroll)
@@ -847,7 +846,6 @@ open class KeyboardViewController: UIInputViewController {
                 key.addAction(UIAction { [weak self] _ in self?.send(.insert(number)) }, for: .touchUpInside)
                 numberRow.addArrangedSubview(key)
             }
-            numberRow.heightAnchor.constraint(equalTo: keyboardRows.heightAnchor, multiplier: 0.16).isActive = true
             digitGrid.addArrangedSubview(numberRow)
         }
         let rows = [Array("QWERTYUIOP").map(String.init), Array("ASDFGHJKL").map(String.init)]
@@ -861,7 +859,6 @@ open class KeyboardViewController: UIInputViewController {
                 key.addAction(UIAction { [weak self] _ in self?.send(.insert(value)) }, for: .touchUpInside)
                 row.addArrangedSubview(key)
             }
-            row.heightAnchor.constraint(equalTo: keyboardRows.heightAnchor, multiplier: numberRowEnabled ? 0.21 : 0.25).isActive = true
             digitGrid.addArrangedSubview(row)
         }
         let letterRow = keyboardRow()
@@ -888,7 +885,6 @@ open class KeyboardViewController: UIInputViewController {
         for key in letterRow.arrangedSubviews.dropFirst().dropLast() {
             key.widthAnchor.constraint(equalTo: letterRow.widthAnchor, multiplier: 1 / 9.8).isActive = true
         }
-        letterRow.heightAnchor.constraint(equalTo: keyboardRows.heightAnchor, multiplier: numberRowEnabled ? 0.21 : 0.25).isActive = true
         digitGrid.addArrangedSubview(letterRow)
 
         let bottom = keyboardRow()
@@ -923,7 +919,6 @@ open class KeyboardViewController: UIInputViewController {
             language.widthAnchor.constraint(equalTo: bottom.widthAnchor, multiplier: 0.10),
             enter.widthAnchor.constraint(equalTo: bottom.widthAnchor, multiplier: 0.17),
         ])
-        bottom.heightAnchor.constraint(equalTo: keyboardRows.heightAnchor, multiplier: numberRowEnabled ? 0.21 : 0.25).isActive = true
         digitGrid.addArrangedSubview(bottom)
     }
 
