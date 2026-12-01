@@ -63,6 +63,22 @@ private enum CayboardSection: String, CaseIterable, Identifiable {
         case .about: "lucide_info"
         }
     }
+    var systemIcon: String {
+        switch self {
+        case .enableKeyboard, .layout: "keyboard"
+        case .selectKeyboard: "keyboard.badge.gearshape"
+        case .language: "globe"
+        case .hardware: "keyboard.badge.ellipsis"
+        case .emojiStyle: "face.smiling"
+        case .models: "cpu"
+        case .smart: "sparkles"
+        case .speech: "mic"
+        case .handwriting: "pencil.and.outline"
+        case .clipboard: "doc.on.clipboard"
+        case .backup: "icloud.and.arrow.up"
+        case .about: "info.circle"
+        }
+    }
 }
 
 private enum LayoutSettingsSheet: Int, Identifiable {
@@ -279,7 +295,7 @@ private struct SettingsRow: View {
             ZStack {
                 RoundedRectangle(cornerRadius: 10)
                     .fill(CayboardSettingsStyle.iconSurface(dark: isDark))
-                Image(section.icon).renderingMode(.template)
+                Image(systemName: section.systemIcon)
                     .resizable().scaledToFit()
                     .foregroundStyle(CayboardSettingsStyle.accent(dark: isDark))
                     .frame(width: 22, height: 22)

@@ -313,7 +313,7 @@ open class KeyboardViewController: UIInputViewController {
 
         candidateBand.axis = .horizontal
         candidateBand.alignment = .fill
-        candidateBand.spacing = 2
+        candidateBand.spacing = 0
         candidateBand.heightAnchor.constraint(equalToConstant: 44).isActive = true
         candidateBand.backgroundColor = Skin.candidateBackground
         candidateBand.layer.cornerRadius = 5
@@ -334,7 +334,7 @@ open class KeyboardViewController: UIInputViewController {
         ])
         candidateBand.addArrangedSubview(candidateScroll)
         configureToolbar()
-        toolbarWidthCompact = toolbar.widthAnchor.constraint(equalTo: candidateBand.widthAnchor, multiplier: 0.52)
+        toolbarWidthCompact = toolbar.widthAnchor.constraint(equalTo: candidateBand.widthAnchor, multiplier: 0.36)
         toolbarWidthFull = toolbar.widthAnchor.constraint(equalTo: candidateBand.widthAnchor)
         candidateBand.addArrangedSubview(toolbar)
         toolbarWidthCompact?.isActive = true
@@ -386,14 +386,14 @@ open class KeyboardViewController: UIInputViewController {
         toolbar.alignment = .center
         toolbar.distribution = .fillEqually
         let available: [String: (String, String)] = [
-            "emoji": ("lucide_emoji", "表情"), "clipboard": ("lucide_clipboard", "剪贴板"),
-            "translate": ("lucide_translate", "翻译"), "voice": ("lucide_mic", "语音"),
+            "emoji": ("face.smiling", "表情"), "clipboard": ("doc.on.doc", "剪贴板"),
+            "translate": ("textformat", "翻译"), "voice": ("mic", "语音"),
         ]
         for item in toolbarButtons {
             guard let (symbol, title) = available[item] else { continue }
             let button = UIButton(type: .system)
             button.accessibilityLabel = title
-            button.setImage(UIImage(named: symbol, in: .module, compatibleWith: nil), for: .normal)
+            button.setImage(UIImage(systemName: symbol), for: .normal)
             button.tintColor = Skin.text.withAlphaComponent(0.78)
             button.imageView?.contentMode = .scaleAspectFit
             button.imageEdgeInsets = UIEdgeInsets(top: 14, left: 14, bottom: 14, right: 14)
@@ -445,6 +445,7 @@ open class KeyboardViewController: UIInputViewController {
             leftOptionsStack.topAnchor.constraint(equalTo: leftOptionsScroll.contentLayoutGuide.topAnchor),
             leftOptionsStack.bottomAnchor.constraint(equalTo: leftOptionsScroll.contentLayoutGuide.bottomAnchor),
             leftOptionsStack.widthAnchor.constraint(equalTo: leftOptionsScroll.frameLayoutGuide.widthAnchor),
+            leftOptionsStack.heightAnchor.constraint(greaterThanOrEqualTo: leftOptionsScroll.frameLayoutGuide.heightAnchor),
         ])
         leftRail.addArrangedSubview(leftOptionsScroll)
         keyboardRows.addArrangedSubview(leftRail)
@@ -553,11 +554,14 @@ open class KeyboardViewController: UIInputViewController {
     private func renderT9() {
         renderPinyinAndPunctuationRail()
         let letters = ["分词", "ABC", "DEF", "GHI", "JKL", "MNO", "PQRS", "TUV", "WXYZ"]
+        let rowHeightConstant = -digitGrid.spacing * 3 / 4
         for rowIndex in 0..<3 {
             let row = keyboardRow()
             for digit in (1...9).dropFirst(rowIndex * 3).prefix(3) {
                 row.addArrangedSubview(makeDigitKey(digit, letters[digit - 1]))
             }
+            row.heightAnchor.constraint(equalTo: digitGrid.heightAnchor, multiplier: 0.25,
+                                        constant: rowHeightConstant).isActive = true
             digitGrid.addArrangedSubview(row)
         }
         let bottom = keyboardRow()
@@ -566,7 +570,7 @@ open class KeyboardViewController: UIInputViewController {
         let symbols = makeControlKey("符号", title: "!@#") { [weak self] in self?.showSymbols() }
         let number = makeControlKey("数字键盘", title: "123") { [weak self] in self?.showNumbers() }
         let language = makeControlKey("中英文切换", title: "") { [weak self] in self?.toggleLanguage() }
-        language.setImage(UIImage(named: "lucide_globe", in: .module, compatibleWith: nil), for: .normal)
+        language.setImage(UIImage(systemName: "globe"), for: .normal)
         language.tintColor = Skin.text.withAlphaComponent(0.82)
         language.imageView?.contentMode = .scaleAspectFit
         language.imageEdgeInsets = UIEdgeInsets(top: 16, left: 16, bottom: 16, right: 16)
@@ -576,6 +580,8 @@ open class KeyboardViewController: UIInputViewController {
             language.widthAnchor.constraint(equalTo: bottom.widthAnchor, multiplier: 0.235),
             space.widthAnchor.constraint(equalTo: bottom.widthAnchor, multiplier: 0.53),
             number.widthAnchor.constraint(equalTo: bottom.widthAnchor, multiplier: 0.235),
+            bottom.heightAnchor.constraint(equalTo: digitGrid.heightAnchor, multiplier: 0.25,
+                                           constant: rowHeightConstant),
         ])
         digitGrid.addArrangedSubview(bottom)
         renderRightRail()
@@ -692,7 +698,7 @@ open class KeyboardViewController: UIInputViewController {
         }
         let space = makeControlKey("空格", title: "空格") { [weak self] in self?.send(.space) }
         let language = makeControlKey("中英文切换", title: "") { [weak self] in self?.toggleLanguage() }
-        language.setImage(UIImage(named: "lucide_globe", in: .module, compatibleWith: nil), for: .normal)
+        language.setImage(UIImage(systemName: "globe"), for: .normal)
         language.tintColor = Skin.text.withAlphaComponent(0.82)
         language.imageView?.contentMode = .scaleAspectFit
         let enter = makeControlKey("确认", title: "↵") { [weak self] in self?.send(.newline) }
@@ -901,7 +907,7 @@ open class KeyboardViewController: UIInputViewController {
             self.insertPunctuation(self.isASCII ? "." : "。")
         }
         let language = makeControlKey("中英文切换", title: "") { [weak self] in self?.toggleLanguage() }
-        language.setImage(UIImage(named: "lucide_globe", in: .module, compatibleWith: nil), for: .normal)
+        language.setImage(UIImage(systemName: "globe"), for: .normal)
         language.tintColor = Skin.text.withAlphaComponent(0.82)
         language.imageView?.contentMode = .scaleAspectFit
         let space = makeControlKey("空格", title: "空格") { [weak self] in self?.send(.space) }
@@ -1194,34 +1200,53 @@ open class KeyboardViewController: UIInputViewController {
         } else {
             preeditLabel.removeFromSuperview()
         }
-        let fixedRowHeight: CGFloat = 40
+        let fixedRowHeight: CGFloat = 44
         let maxVisibleCandidates = 5
         let visibleCandidates = Array(candidates.prefix(maxVisibleCandidates))
         for (index, candidate) in visibleCandidates.enumerated() {
-            let button = UIButton(type: .system)
-            button.contentHorizontalAlignment = .center
-            button.titleLabel?.font = .systemFont(ofSize: candidateTextSize, weight: index == 0 ? .medium : .regular)
-            button.titleLabel?.adjustsFontSizeToFitWidth = true
-            button.titleLabel?.minimumScaleFactor = 0.72
-            button.titleLabel?.numberOfLines = 1
-            button.contentEdgeInsets = UIEdgeInsets(top: 0, left: 6, bottom: 0, right: 6)
-            button.setTitle(candidate.text, for: .normal)
-            button.setTitleColor(index == 0 ? Skin.accent : Skin.candidate, for: .normal)
-            button.accessibilityLabel = candidateCommentsEnabled && !candidate.comment.isEmpty
+            let cell = UIControl()
+            cell.translatesAutoresizingMaskIntoConstraints = false
+            cell.accessibilityLabel = candidateCommentsEnabled && !candidate.comment.isEmpty
                 ? "\(candidate.text), \(candidate.comment)" : candidate.text
+            cell.accessibilityTraits = .button
+            cell.addAction(UIAction { [weak self] _ in self?.send(.selectCandidate(candidate.selection)) }, for: .touchUpInside)
+
+            let labels = UIStackView()
+            labels.axis = .vertical
+            labels.alignment = .center
+            labels.distribution = .fill
+            labels.spacing = 0
+            labels.isUserInteractionEnabled = false
+            labels.translatesAutoresizingMaskIntoConstraints = false
+
+            let title = UILabel()
+            title.text = candidate.text
+            title.font = .systemFont(ofSize: candidateTextSize, weight: index == 0 ? .medium : .regular)
+            title.textColor = index == 0 ? Skin.accent : Skin.candidate
+            title.adjustsFontSizeToFitWidth = true
+            title.minimumScaleFactor = 0.72
+            title.numberOfLines = 1
+            labels.addArrangedSubview(title)
+
             if candidateCommentsEnabled && !candidate.comment.isEmpty {
                 let comment = UILabel()
                 comment.text = candidate.comment
                 comment.font = .systemFont(ofSize: max(8, candidateTextSize * 0.48))
                 comment.textColor = Skin.candidate.withAlphaComponent(0.58)
                 comment.textAlignment = .center
-                comment.frame = CGRect(x: 0, y: fixedRowHeight - 13, width: 44, height: 11)
-                button.addSubview(comment)
+                comment.numberOfLines = 1
+                labels.addArrangedSubview(comment)
             }
-            button.addAction(UIAction { [weak self] _ in self?.send(.selectCandidate(candidate.selection)) }, for: .touchUpInside)
-            button.heightAnchor.constraint(equalToConstant: fixedRowHeight).isActive = true
-            candidateStack.addArrangedSubview(button)
-            button.widthAnchor.constraint(greaterThanOrEqualToConstant: 38).isActive = true
+
+            cell.addSubview(labels)
+            NSLayoutConstraint.activate([
+                labels.leadingAnchor.constraint(equalTo: cell.leadingAnchor, constant: 4),
+                labels.trailingAnchor.constraint(equalTo: cell.trailingAnchor, constant: -4),
+                labels.centerYAnchor.constraint(equalTo: cell.centerYAnchor),
+                cell.heightAnchor.constraint(equalToConstant: fixedRowHeight),
+                cell.widthAnchor.constraint(greaterThanOrEqualToConstant: 42),
+            ])
+            candidateStack.addArrangedSubview(cell)
             if wideCandidateSpacing && index < visibleCandidates.count - 1 {
                 let separatorSlot = UIView()
                 separatorSlot.translatesAutoresizingMaskIntoConstraints = false
@@ -1513,8 +1538,10 @@ enum KeycapSkin {
         let sourceY = pressed ? 150 : 0
         let rect = CGRect(x: column * 130 + 2, y: sourceY + 1, width: 106, height: 114)
         guard let slice = cgImage.cropping(to: rect) else { return nil }
-        let image = UIImage(cgImage: slice, scale: 1, orientation: .up)
-        let resizable = image.resizableImage(withCapInsets: UIEdgeInsets(top: 49, left: 33, bottom: 45, right: 31),
+        let scale = UIScreen.main.scale
+        let scaledImage = UIImage(cgImage: slice, scale: scale, orientation: .up)
+        let resizable = scaledImage.resizableImage(withCapInsets: UIEdgeInsets(top: 49 / scale, left: 33 / scale,
+                                                                               bottom: 45 / scale, right: 31 / scale),
                                              resizingMode: .stretch)
         cache[cacheKey] = resizable
         return resizable
