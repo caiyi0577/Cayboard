@@ -560,6 +560,7 @@ open class KeyboardViewController: UIInputViewController {
             digitGrid.addArrangedSubview(row)
         }
         let bottom = keyboardRow()
+        bottom.distribution = .fill
         bottom.spacing = 0
         let symbols = makeControlKey("符号", title: "!@#") { [weak self] in self?.showSymbols() }
         let number = makeControlKey("数字键盘", title: "123") { [weak self] in self?.showNumbers() }
