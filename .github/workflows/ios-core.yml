@@ -261,3 +261,11 @@ jobs:
           path: ios/build/ipa/transfer/part-03/**
           if-no-files-found: error
           compression-level: 0
+
+      - name: Upload keyboard extension debug symbols
+        uses: actions/upload-artifact@v7
+        with:
+          name: cayboard-ios-keyboard-dsym-${{ github.run_number }}
+          path: ios/build/ipa/Cayboard.xcarchive/dSYMs/CayboardKeyboard.appex.dSYM/**
+          if-no-files-found: error
+          compression-level: 6
