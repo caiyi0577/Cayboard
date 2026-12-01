@@ -106,6 +106,7 @@ open class KeyboardViewController: UIInputViewController {
 
     public override func viewDidLoad() {
         super.viewDidLoad()
+        inputView?.allowsSelfSizing = true
         view.backgroundColor = Skin.background
         view.tintColor = Skin.accent
         loadEmojiData()
