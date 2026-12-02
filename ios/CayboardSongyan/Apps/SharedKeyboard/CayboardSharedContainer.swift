@@ -1,5 +1,4 @@
 import Foundation
-import OSLog
 import os
 import UIKit
 import CayboardInputCore
@@ -94,17 +93,6 @@ public enum KeyboardSystemRequirements {
 
 public enum KeyboardPresenceStamp {
     public static func recordFullAccessSeen() {}
-}
-
-extension Logger {
-    static let keyboardExtension = Logger(subsystem: "com.cayboard.ios", category: "KeyboardExtension")
-    static let keyboardController = Logger(subsystem: "com.cayboard.ios", category: "KeyboardController")
-    static let keyboardPadSession = Logger(subsystem: "com.cayboard.ios", category: "KeyboardPadSession")
-    static let keyboardLifecycle = Logger(subsystem: "com.cayboard.ios", category: "KeyboardLifecycle")
-    static let keyboardStall = Logger(subsystem: "com.cayboard.ios", category: "KeyboardStall")
-    static let keyboardTiming = Logger(subsystem: "com.cayboard.ios", category: "KeyboardTiming")
-    static let keyboardStorage = Logger(subsystem: "com.cayboard.ios", category: "KeyboardStorage")
-    static let debugProbe = Logger(subsystem: "com.cayboard.ios", category: "DebugProbe")
 }
 
 public enum KeyboardStallReport {
