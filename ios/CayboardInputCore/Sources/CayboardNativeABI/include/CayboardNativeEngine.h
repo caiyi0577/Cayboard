@@ -110,6 +110,8 @@ int32_t cayboard_engine_prepare(
  * App Group installation identity for its shared sync directory. */
 void cayboard_engine_set_user_id(const char* user_id, const char* sync_directory);
 void cayboard_engine_set_ascii_mode(CayboardEngineHandle* engine, int32_t enabled);
+void cayboard_engine_set_physical_suggestions(CayboardEngineHandle* engine, int32_t enabled);
+void cayboard_engine_set_punctuation_candidate_commit(CayboardEngineHandle* engine, int32_t enabled);
 void cayboard_engine_set_traditional_mode(CayboardEngineHandle* engine, int32_t enabled);
 int32_t cayboard_engine_is_traditional(const CayboardEngineHandle* engine);
 int32_t cayboard_engine_is_ascii(const CayboardEngineHandle* engine);
@@ -177,6 +179,11 @@ int32_t cayboard_engine_select_t9_pinyin_utf8(
     size_t error_buffer_size);
 int32_t cayboard_engine_snapshot(CayboardEngineHandle* engine, CayboardInputUpdate* update,
                                 char* error_buffer, size_t error_buffer_size);
+/* Read-only global candidate iterator; does not change the current page/highlight. */
+int32_t cayboard_engine_read_candidates(CayboardEngineHandle* engine, size_t from_index, size_t count,
+                                        const CayboardInputCandidate** candidates, size_t* candidate_count,
+                                        char* error_buffer, size_t error_buffer_size);
+void cayboard_engine_acknowledge_commit(CayboardEngineHandle* engine);
 uint64_t cayboard_engine_revision(const CayboardEngineHandle* engine);
 const char* cayboard_engine_decoder_id(const CayboardEngineHandle* engine);
 const char* cayboard_engine_input(const CayboardEngineHandle* engine);

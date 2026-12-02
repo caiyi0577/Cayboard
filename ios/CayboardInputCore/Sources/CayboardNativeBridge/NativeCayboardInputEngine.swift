@@ -33,6 +33,9 @@ public enum NativeCayboardInstallation {
 /// never escapes a locked call, and no Swift-side struct mirrors C memory.
 public final class NativeCayboardInputEngine: CayboardInputEngine, @unchecked Sendable {
     private var native: OpaquePointer?
+    private let userID: String
+    private let userDataDirectory: URL
+    private let sharedDataDirectory: URL
     private let queue = DispatchQueue(label: "com.cayboard.ios.native-engine")
     private let queueKey = DispatchSpecificKey<Bool>()
 
@@ -61,6 +64,9 @@ public final class NativeCayboardInputEngine: CayboardInputEngine, @unchecked Se
 
     public init(userDataDirectory: URL, sharedDataDirectory: URL, userID: String) throws {
         queue.setSpecific(key: queueKey, value: true)
+        self.userID = userID
+        self.userDataDirectory = userDataDirectory
+        self.sharedDataDirectory = sharedDataDirectory
         try FileManager.default.createDirectory(at: userDataDirectory, withIntermediateDirectories: true)
         try FileManager.default.createDirectory(at: sharedDataDirectory, withIntermediateDirectories: true)
         let syncDirectory = userDataDirectory.deletingLastPathComponent().appendingPathComponent("sync", isDirectory: true)
@@ -94,18 +100,206 @@ public final class NativeCayboardInputEngine: CayboardInputEngine, @unchecked Se
     }
 
     deinit {
-        let handle = native
-        native = nil
-        guard let handle else { return }
-        let destroy = { cayboard_engine_destroy(handle) }
+        shutdown()
+    }
+
+    public func shutdown() {
+        let destroy = { [self] in
+            guard let handle = native else { return }
+            native = nil
+            cayboard_engine_destroy(handle)
+        }
         if DispatchQueue.getSpecific(key: queueKey) == true { destroy() }
         else { queue.sync(execute: destroy) }
+    }
+
+    public func restartSynchronously() throws {
+        try onQueueSynchronously { engine in
+            cayboard_engine_destroy(engine)
+            self.native = nil
+            try FileManager.default.createDirectory(at: self.userDataDirectory, withIntermediateDirectories: true)
+            let syncDirectory = self.userDataDirectory.deletingLastPathComponent()
+                .appendingPathComponent("sync", isDirectory: true)
+            self.userID.withCString { id in
+                syncDirectory.path.withCString { path in cayboard_engine_set_user_id(id, path) }
+            }
+            var error = nativeErrorBuffer()
+            let created = self.userDataDirectory.path.withCString { userPath in
+                self.sharedDataDirectory.path.withCString { sharedPath in
+                    error.withUnsafeMutableBufferPointer { buffer in
+                        cayboard_engine_create(userPath, sharedPath, buffer.baseAddress!, buffer.count)
+                    }
+                }
+            }
+            guard let created else {
+                let message = String(cString: error)
+                throw NativeCayboardInputEngineError.initializationFailed(
+                    message.isEmpty ? "Unable to reopen Cayboard native engine" : message
+                )
+            }
+            self.native = created
+        }
+    }
+
+    /// Synchronous entry points for legacy synchronous keyboard frontends. Songyan
+    /// calls its EngineBackend from its dedicated background engine queue; these
+    /// methods then serialize on this engine's own queue without blocking the UI.
+    public func applySynchronously(_ command: InputEngineCommand,
+                                   editorContext: InputEditorContext = InputEditorContext()) throws -> InputEngineUpdate {
+        try onQueueSynchronously { engine in
+            if case let .selectCandidate(selection) = command {
+                let result = try self.commitLocked(engine, selection, editorContext)
+                if case .complete = result { cayboard_engine_acknowledge_commit(engine) }
+                switch result {
+                case let .complete(text, learning):
+                    return InputEngineUpdate(composition: self.emptyComposition(decoderID: learning.decoderID),
+                                             committedText: text, candidateLearningEvent: learning)
+                case let .accepted(text):
+                    return InputEngineUpdate(composition: self.snapshot(engine).composition, committedText: text)
+                case let .partial(update): return update
+                case .rejected: throw NativeCayboardInputEngineError.commandFailed("Candidate selection rejected")
+                }
+            }
+            if case let .learnCandidate(event) = command {
+                try self.learnCandidateLocked(engine, event)
+                return self.snapshot(engine)
+            }
+            return try self.applyLocked(engine, command, editorContext)
+        }
+    }
+
+    public func commitSynchronously(_ candidate: CandidateSelection,
+                                    editorContext: InputEditorContext = InputEditorContext()) throws -> CandidateCommitResult {
+        try onQueueSynchronously { engine in
+            let result = try self.commitLocked(engine, candidate, editorContext)
+            if case .complete = result { cayboard_engine_acknowledge_commit(engine) }
+            return result
+        }
+    }
+
+    public func currentSnapshotSynchronously() throws -> InputEngineUpdate {
+        try onQueueSynchronously { self.snapshot($0) }
+    }
+
+    public func selectT9PinyinSynchronously(at index: Int, revision: UInt64) throws -> InputEngineUpdate {
+        try onQueueSynchronously { engine in
+            var error = nativeErrorBuffer()
+            var update = CayboardInputUpdate()
+            let status = try withError(&error) { buffer in
+                Int32(cayboard_engine_select_t9_pinyin_utf8(
+                    engine, revision, Int32(index), &update, buffer.baseAddress!, buffer.count
+                ))
+            }
+            guard status != 0 else { throw self.commandError(error) }
+            return self.snapshot(update)
+        }
+    }
+
+    public func readCandidatesSynchronously(fromIndex: Int, count: Int) throws -> [InputCandidate] {
+        guard fromIndex >= 0, count > 0 else {
+            throw NativeCayboardInputEngineError.commandFailed("Invalid read-only candidate range")
+        }
+        return try onQueueSynchronously { engine in
+            var error = nativeErrorBuffer()
+            var pointer: UnsafePointer<CayboardInputCandidate>?
+            var length = 0
+            let status = try withError(&error) { buffer in
+                Int32(cayboard_engine_read_candidates(engine, fromIndex, count, &pointer, &length,
+                                                      buffer.baseAddress!, buffer.count))
+            }
+            guard status != 0 else { throw self.commandError(error) }
+            guard let pointer, length > 0 else { return [] }
+            return (0..<length).map { offset in
+                let candidate = pointer.advanced(by: offset).pointee
+                let text = string(candidate.text)
+                let comment = string(candidate.comment)
+                return InputCandidate(
+                    selection: .engine(revision: candidate.revision, index: Int(candidate.candidate_index),
+                                       text: text, comment: comment),
+                    text: text, comment: comment)
+            }
+        }
+    }
+
+    public func setTraditionalSynchronously(enabled: Bool) throws -> InputEngineUpdate {
+        try onQueueSynchronously { engine in
+            cayboard_engine_set_traditional_mode(engine, enabled ? 1 : 0)
+            return self.snapshot(engine)
+        }
+    }
+
+    public func setPhysicalSuggestionsSynchronously(enabled: Bool) throws -> InputEngineUpdate {
+        try onQueueSynchronously { engine in
+            cayboard_engine_set_physical_suggestions(engine, enabled ? 1 : 0)
+            return self.snapshot(engine)
+        }
+    }
+
+    public func setPunctuationCandidateCommitSynchronously(enabled: Bool) throws -> InputEngineUpdate {
+        try onQueueSynchronously { engine in
+            cayboard_engine_set_punctuation_candidate_commit(engine, enabled ? 1 : 0)
+            return self.snapshot(engine)
+        }
+    }
+
+    public func currentT9PinyinOptionsSynchronously() throws -> [String] {
+        try onQueueSynchronously { engine in
+            var error = nativeErrorBuffer()
+            var update = CayboardInputUpdate()
+            let status = try withError(&error) { buffer in
+                Int32(cayboard_engine_snapshot(engine, &update, buffer.baseAddress!, buffer.count))
+            }
+            guard status != 0 else { throw self.commandError(error) }
+            let count = Int(update.t9_pinyin_option_count)
+            guard count > 0, let options = update.t9_pinyin_options else { return [] }
+            return (0..<count).map { string(options.advanced(by: $0).pointee) }
+        }
+    }
+
+    public func setASCIISynchronously(enabled: Bool) throws -> InputEngineUpdate {
+        try onQueueSynchronously { engine in
+            var error = nativeErrorBuffer()
+            let status = try withError(&error) { buffer in
+                (enabled ? "1" : "0").withCString { value in
+                    Int32(cayboard_engine_apply_utf8(engine, CAYBOARD_COMMAND_SET_ASCII_MODE, value, nil,
+                                                     buffer.baseAddress!, buffer.count))
+                }
+            }
+            guard status != 0 else { throw self.commandError(error) }
+            return self.snapshot(engine)
+        }
+    }
+
+    public func selectSchemaSynchronously(_ schemaID: String) throws -> InputEngineUpdate {
+        try onQueueSynchronously { engine in
+            var error = nativeErrorBuffer()
+            let status = try withError(&error) { buffer in
+                schemaID.withCString { schema in
+                    Int32(cayboard_engine_select_schema_utf8(engine, schema, buffer.baseAddress!, buffer.count))
+                }
+            }
+            guard status != 0 else { throw self.commandError(error) }
+            return self.snapshot(engine)
+        }
+    }
+
+    private func onQueueSynchronously<T>(_ operation: (OpaquePointer) throws -> T) throws -> T {
+        let perform = { [self] () throws -> T in
+            guard let native else {
+                throw NativeCayboardInputEngineError.commandFailed("Engine was destroyed")
+            }
+            return try operation(native)
+        }
+        if DispatchQueue.getSpecific(key: queueKey) == true { return try perform() }
+        return try queue.sync(execute: perform)
     }
 
     public func apply(_ command: InputEngineCommand, editorContext: InputEditorContext) async throws -> InputEngineUpdate {
         try await onQueue { engine in
             if case let .selectCandidate(selection) = command {
-                switch try self.commitLocked(engine, selection, editorContext) {
+                let result = try self.commitLocked(engine, selection, editorContext)
+                if case .complete = result { cayboard_engine_acknowledge_commit(engine) }
+                switch result {
                 case let .complete(text, learning):
                     return InputEngineUpdate(composition: self.emptyComposition(decoderID: learning.decoderID),
                                              committedText: text, candidateLearningEvent: learning)
@@ -127,7 +321,15 @@ public final class NativeCayboardInputEngine: CayboardInputEngine, @unchecked Se
     }
 
     public func commit(_ candidate: CandidateSelection, editorContext: InputEditorContext) async throws -> CandidateCommitResult {
-        try await onQueue { engine in try self.commitLocked(engine, candidate, editorContext) }
+        try await onQueue { engine in
+            let result = try self.commitLocked(engine, candidate, editorContext)
+            if case .complete = result { cayboard_engine_acknowledge_commit(engine) }
+            return result
+        }
+    }
+
+    public func currentSnapshot() async throws -> InputEngineUpdate {
+        try await onQueue { engine in self.snapshot(engine) }
     }
 
     public func selectT9Pinyin(at index: Int, revision: UInt64) async throws -> InputEngineUpdate {
@@ -144,10 +346,35 @@ public final class NativeCayboardInputEngine: CayboardInputEngine, @unchecked Se
         }
     }
 
+    public func readCandidates(fromIndex: Int, count: Int) async throws -> [InputCandidate] {
+        guard fromIndex >= 0, count > 0 else {
+            throw NativeCayboardInputEngineError.commandFailed("Invalid read-only candidate range")
+        }
+        return try await onQueue { engine in
+            var error = nativeErrorBuffer()
+            var pointer: UnsafePointer<CayboardInputCandidate>?
+            var length = 0
+            let status = try withError(&error) { buffer in
+                Int32(cayboard_engine_read_candidates(engine, fromIndex, count, &pointer, &length,
+                                                      buffer.baseAddress!, buffer.count))
+            }
+            guard status != 0 else { throw self.commandError(error) }
+            guard let pointer, length > 0 else { return [] }
+            return (0..<length).map { offset in
+                let candidate = pointer.advanced(by: offset).pointee
+                let text = string(candidate.text)
+                let comment = string(candidate.comment)
+                return InputCandidate(
+                    selection: .engine(revision: candidate.revision, index: Int(candidate.candidate_index),
+                                       text: text, comment: comment),
+                    text: text, comment: comment)
+            }
+        }
+    }
+
     public func setTraditional(enabled: Bool) async throws -> InputEngineUpdate {
         try await onQueue { engine in
-            cayboard_engine_set_traditional_mode(engine, enabled ? 1 : 0)
-            return self.snapshot(engine)
+            try self.setTraditionalSynchronously(enabled: enabled)
         }
     }
 
@@ -386,6 +613,13 @@ public final class NativeCayboardInputEngine: CayboardInputEngine, @unchecked Se
         return InputEngineUpdate(composition: composition,
             committedText: string(update.committed_text),
             candidateLearningEvent: learning, durableCandidateOrder: durable)
+    }
+
+    public func acknowledgeCommit() async {
+        await onQueue { engine in
+            cayboard_engine_acknowledge_commit(engine)
+            return ()
+        }
     }
 
     private func emptyComposition(decoderID: String) -> InputComposition {

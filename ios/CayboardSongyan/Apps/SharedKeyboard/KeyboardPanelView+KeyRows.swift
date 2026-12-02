@@ -1,0 +1,280 @@
+import CandidateKit
+import Combine
+import KeyboardCore
+import LayoutKit
+import SwiftUI
+
+extension KeyboardPanelView {
+    /// A successful scheme/style choice also updates the persisted physical definition.
+    /// Otherwise extension recreation can reconcile an old definition over the new pair.
+    /// Main key row of the letters / 123 / #+= pages (123 and #+= are both direct literal keys).
+    @ViewBuilder
+    private var keyRows: some View {
+        switch keyAreaRenderer {
+        case .authoredRows:
+            if let pageDefinition { authoredPage(pageDefinition) }
+        case .splitHalves:
+            splitHalvesKeypad
+        case .standardQwerty:
+            standardQwertyKeypad
+        case .mergedPad:
+            mergedKeypad
+        case .configuredRows:
+            configuredKeypad
+        case .symbolRows:
+            // The shared 26/14 page keeps exactly the same symbols and geometry.
+            // Every literal symbol is a character key and keeps the character
+            // surface, like the letters it replaces; only real controls (Delete,
+            // the page key, CN/EN, Return) carry the control/accent tone. A key
+            // with a long-press list shows its first entry in the corner, as the
+            // letters do; the lists are kept short so the rows stay calm. These
+            // caps are as narrow as 26-key letters,
+            // so they reuse the same panel-local key preview: the finger-covered
+            // glyph is confirmed above the key while its hit rectangle, action
+            // and slide-off cancel stay exactly those of the key itself. The full
+            // #+= symbol page is shared even for a phone letter definition;
+            // compressing it into 3x3 hides too many direct-access symbols.
+            KeyboardSymbolPageRows(
+                rows: symbolRows, split: activeSplit, alternates: alternates,
+                onTap: { handleKey($0.action) },
+                pageSwitch: {
+                    if everydayMarkRows != nil {
+                        moreSymbolsKey
+                    } else {
+                        markPageSwitchKey(target: page == .numeric ? .symbols : .numeric)
+                    }
+                },
+                delete: { RepeatingDeleteKey { repeating in handleKey(.backspace, emitFeedback: !repeating) } })
+        case .authoredChromePage, .phoneDigitPad, .categorySymbolPage, .phonePad:
+            // These shells are drawn by the panel body, never inside the rows area.
+            EmptyView()
+        }
+    }
+
+    /// Render gate for the key area (letters/123/#+= main rows and the bottom row): the ~35 key bodies are recomputed only when an input that really affects
+    /// key caps, positions, long-press alternates, or bottom-row titles/enabled state changes; per-key candidate/preedit
+    /// publishes during composition do not rebuild the whole area. Key callbacks read live values through `controller` and `@State` storage,
+    /// so reusing the previous closures when recomputation is skipped stays correct. Any new input that affects key-area rendering must be folded in here.
+    var gatedKeyRows: some View {
+        // The gate supplies its own row spacing: after `.equatable()` wrapping, multi-row content does not expand into the outer VStack,
+        // and omitting an explicit wrapper would change the line spacing.
+        KeyAreaRenderGate(token: keyAreaRenderToken(phone: nil, readsComposition: keyRowsReadComposition)) {
+            VStack(spacing: 4) { keyRows }
+        }.equatable()
+    }
+
+    /// Whether the main key rows (not the bottom control row, which has its own gate)
+    /// draw anything from the composition: the Return key's title and enabled state,
+    /// the merged pad's separator, the bundled 9-key first key. Plain letter rows do not,
+    /// so starting or ending a word does not rebuild every letter key.
+    private var keyRowsReadComposition: Bool {
+        if pageDefinition != nil { return pageDefinitionReadsComposition }
+        guard page == .letters, !controller.isEnglishMode else { return false }
+        if usesBundledMergedPad || isBuiltinPhonePad || usesStandardT9 { return true }
+        return definitionFacts.mainKeysReadComposition
+    }
+
+    /// Every authored region counts: an Enter key draws the live Return title and enabled state,
+    /// a clear-input key its live enabled state. Category content is top-level page content too.
+    static func pageReadsComposition(_ page: KeyboardPageDefinition) -> Bool {
+        page.containsKey { $0.action.type == .enter || $0.action.type == .clearInput }
+    }
+
+    var keyAreaRenderToken: KeyAreaRenderToken { keyAreaRenderToken(phone: nil) }
+
+    /// The phone keypad's static regions (3×3 grid, editing rail, control row) also
+    /// depend on the shell's resolved geometry.
+    func keyAreaRenderToken(
+        phone metrics: PhoneKeypadMetrics?,
+        readsComposition: Bool = true
+    ) -> KeyAreaRenderToken {
+        KeyAreaRenderToken(
+            phoneMetrics: metrics,
+            controller: ObjectIdentifier(controller),
+            hostBindingTick: hostBindingTick,
+            keyAreaGeneration: keyAreaGeneration,
+            page: page,
+            keyHeight: keyHeight,
+            appearance: keyAppearance,
+            preferredLayoutID: localLayoutID ?? selectedLayoutID,
+            definitionInputsRevision: controller.definitionInputsRevision,
+            shuangpinHintEnabled: shuangpinHints?.enabled ?? false,
+            shuangpinHintPresetID: shuangpinHints?.selectedPresetID,
+            shuangpinHintLabels: shuangpinHints?.activePreset?.hints ?? [:],
+            shuangpinHintRevision: shuangpinHintRevision,
+            activeDefinition: activeDefinition,
+            pageDefinition: pageDefinition,
+            split: activeSplit,
+            layout: controller.layout,
+            selectedSchemaID: controller.selectedSchemaID,
+            inputMode: controller.inputMode,
+            isEnglishMode: controller.isEnglishMode,
+            shiftState: controller.shiftState,
+            isComposing: readsComposition && controller.snapshot.isComposing,
+            usesASCIIPunctuation: effectiveUsesASCIIPunctuation,
+            inputLanguage: controller.inputLanguage,
+            symbolMarks: effectiveSymbolMarks,
+            returnKeyTitle: readsComposition ? controller.returnKeyTitle : "",
+            isReturnKeyEnabled: readsComposition && controller.isReturnKeyEnabled,
+            schemaAlphabet: controller.activeSchemaAlphabet,
+            publishedKeyboards: controller.publishedKeyboards,
+            otherPackageKeyboards: controller.otherPackageKeyboards,
+            hostFieldMarks: controller.hostFieldMarks,
+            quickSymbols: activeDefinition?.t9QuickSymbols ?? quickSymbols.symbols,
+            layoutHintName: layoutHintName,
+            layoutHintToken: layoutHintToken,
+            hasKeyAlternates: keyAlternates != nil,
+            hasSystemKeyboardSwitch: systemKeyboardSwitch != nil,
+            allowsCursorMovement: allowsCursorMovement,
+            numericPageReachesSymbols: page == .letters && numericPageReachesSymbols,
+            symbolPageLocked: symbolPageLocked,
+            showsEverydayMarksPage: showsEverydayMarksPage,
+            symbolCategoryID: phoneSymbolCategoryID,
+            showsExpandedCandidates: showsExpandedCandidates)
+    }
+
+    var usesConfiguredLayout: Bool { page == .letters && !controller.isEnglishMode && pageDefinition == nil }
+
+    /// The one phone-keypad shell serves the bundled T9 **and** any imported
+    /// definition with the same three-by-three digit structure, so both get the
+    /// identical geometry instead of the imported one falling back to a second,
+    /// differently-aligned renderer. 14/26-key rows can never match (their rows
+    /// never have exactly three keys of telephone digits).
+    var usesStandardT9: Bool {
+        if session.isCayboardRuntime { return page == .letters }
+        usesConfiguredLayout && usesPhoneDefinition
+    }
+
+    var usesPhoneDefinition: Bool { session.isCayboardRuntime || definitionFacts.isPhone }
+
+    /// Narrow visual-shell identity for the bundled T9: gates the injected quick-symbol rail,
+    /// the fixed Delete + separator rail and the fixed control row. Only rendered main-row
+    /// long-press menus may differ from the preset.
+    var isBuiltinPhonePad: Bool { session.isCayboardRuntime || definitionFacts.isBuiltinPhonePad }
+
+    /// The bundled 9-key with its preset first-key face: gates the live first-key title and hints.
+    var isBuiltinPhoneFace: Bool { session.isCayboardRuntime || definitionFacts.isBuiltinPhoneFace }
+
+    /// The known bundled phone9 primary gestures (first-key cycle, digit up-flick, declared
+    /// alternates) without any shell assumption. Never use it to gate injected chrome.
+    var isKnownPhone9Primary: Bool { session.isCayboardRuntime || definitionFacts.isKnownPhone9Primary }
+
+    /// Structural main-shell identity of a bundled merged letter layout (14-key, 18-key): the
+    /// shared merged pad + synthesized separator/Delete, while main-row faces/long-press menus are
+    /// rendered from the definition. DIY/imported shapes without the builtin metadata do not match.
+    var usesBundledMergedPad: Bool { usesConfiguredLayout && definitionFacts.isBundledMergedPad }
+
+    /// Whether the current **physical definition** proves support for compact spelling (composition disambiguation + read-only reading browse).
+    ///
+    /// This is **not** `controller.layout`: kind describes input method/encoding, and a definition with 26-key rows but a
+    /// `builtinLayout` mislabeled `phone9`/`merged14` would get that kind too. This reads the
+    /// real row/key structure (`CompactSpellingLayout`); a 26-key layout is always false.
+    var compactSpellingCapability: Bool { definitionFacts.needsEngineSpelling }
+
+    /// Syncs the physical capability to the controller/session (the sole eligibility for disambiguation UI and engine queries).
+    /// Called on the definition resolve/switch **event path**, so eligibility is correct before any query runs.
+    func injectCompactSpellingCapability() {
+        // Capability and **content-level identity** are injected from the same source: the controller's direct entry points use them for failure-recovery decisions.
+        controller.updateCompactSpellingContext(
+            eligible: compactSpellingCapability,
+            numericTransport: activeDefinition.map(PhoneKeypadStructure.matches) == true,
+            definitionIdentity: LayoutRuntimeIdentity(activeDefinition),
+            readingKeys: CompactSpellingLayout.readingKeyMap(for: activeDefinition))
+    }
+
+    /// The 123 rows, or the row-shaped #+= page's (the categorized page has no rows).
+    var symbolRows: [KeyboardRow] {
+        if let everydayMarkRows { return everydayMarkRows }
+        return page == .symbols
+            ? SymbolPageTable.symbolRows(ascii: effectiveUsesASCIIPunctuation)
+            : SymbolPageTable.numericRows(ascii: effectiveUsesASCIIPunctuation)
+    }
+
+    /// Only the untouched bundled 26-key definitions receive the standard system-key shell.
+    var usesStandardQwerty: Bool {
+        // English always uses the built-in English shell; Chinese keeps it for the known 26-key
+        // structure even after metadata edits (labels/LP), not only for the strict content identity.
+        controller.isEnglishMode || definitionFacts.isBundledQwertyMainShell
+    }
+
+    /// The key-area shell for this page, decided by the rule the host previews share.
+    var keyAreaRenderer: KeyAreaRenderer {
+        // The extra everyday-marks page is drawn like the built-in row symbol page it precedes.
+        if everydayMarkRows != nil { return .symbolRows }
+        return KeyboardPanelRules.keyAreaRenderer(
+            page: page, isEnglishMode: controller.isEnglishMode, authoredPage: pageDefinition,
+            facts: definitionFacts, showsCategorySymbolPage: showsCategorySymbolPage,
+            splitHalves: activeSplit?.halves != nil)
+    }
+
+    /// The Chinese letters of a layout with its own split keys. The bundled shells keep their native
+    /// Shift (or word split) and Delete; an author's rows draw as declared.
+    @ViewBuilder
+    private var splitHalvesKeypad: some View {
+        if let split = activeSplit, let rows = definitionFacts.splitLetters?.rows {
+            let reachable = jumpLayouts
+            let hasSwitch = systemKeyboardSwitch != nil
+            KeyboardSplitHalvesPad(
+                rows: rows, split: split,
+                isVisible: { $0.action.isUsableJump(among: reachable) }, showsGlobe: hasSwitch,
+                key: { key, row, index in splitHalvesKey(key, id: "split-\(row)-\(index)") })
+        }
+    }
+
+    @ViewBuilder
+    private func splitHalvesKey(_ key: LayoutKey, id: String) -> some View {
+        let facts = definitionFacts
+        let native = facts.isBundledQwertyMainShell || facts.isBundledMergedPad
+        if native && key.action.type == .shift {
+            if facts.isBundledMergedPad {
+                KeyboardMergedSeparatorKey(isComposing: controller.snapshot.isComposing) {
+                    handleDefinitionAction(.code("'"))
+                }
+            } else {
+                ShiftKey(
+                    state: controller.shiftState, isEnglishMode: false,
+                    tap: { keyFeedbackAfterEffect { controller.handleShiftTap() } },
+                    doubleTap: { keyFeedbackAfterEffect { controller.handleShiftDoubleTap() } })
+            }
+        } else if native && key.action.type == .backspace {
+            RepeatingDeleteKey { repeating in handleKey(.backspace, emitFeedback: !repeating) }
+        } else {
+            definitionKey(key, id: id)
+        }
+    }
+
+    private var standardQwertyKeypad: some View {
+        KeyboardStandardQwertyPad(
+            split: activeSplit,
+            row: { index, metrics in standardQwertyRow(index, metrics: metrics) },
+            shift: {
+                ShiftKey(
+                    state: controller.shiftState, isEnglishMode: controller.isEnglishMode,
+                    tap: { keyFeedbackAfterEffect { controller.handleShiftTap() } },
+                    doubleTap: { keyFeedbackAfterEffect { controller.handleShiftDoubleTap() } })
+            },
+            delete: { RepeatingDeleteKey { repeating in handleKey(.backspace, emitFeedback: !repeating) } })
+    }
+
+    @ViewBuilder
+    private func standardQwertyRow(_ index: Int, metrics: StandardKeyRowGeometry) -> some View {
+        if controller.isEnglishMode {
+            WeightedKeyRow(
+                caps: controller.englishLetterRows[index].caps, alternates: alternates,
+                showsKeyPreview: true, split: activeSplit, rowIndex: index,
+                fixedKeyWidth: CGFloat(metrics.keyWidth), splitGap: CGFloat(metrics.gap)
+            ) { handleKey($0.action) }
+        } else if definitionMainRows.indices.contains(index) {
+            definitionRow(
+                definitionMainRows[index], id: "row-\(index)",
+                split: activeSplit, rowIndex: index,
+                fixedKeyWidth: definitionFacts.usesStandardQwertyColumns ? CGFloat(metrics.keyWidth) : nil,
+                splitGap: CGFloat(metrics.gap))
+        }
+    }
+
+    var cursorMovement: ((Int) -> Void)? {
+        guard allowsCursorMovement else { return nil }
+        return { controller.moveCursor(by: $0) }
+    }
+}

@@ -1,0 +1,38 @@
+// swift-tools-version: 5.9
+//
+// KeyboardCore — UI-independent keyboard logic.
+//
+// Boundaries:
+//   - No UIKit/SwiftUI imports, so both HostApp and KeyboardExtension can use it
+//     and `swift test` runs on macOS.
+//   - Defines only the consumer-side contract (EngineBackend protocol + value types)
+//     and a clearly labelled DemoEngine; the real librime engine is supplied by
+//     Packages/RimeBridge implementing EngineBackend. Demo candidates are never
+//     presented as real ones.
+//   - Layouts describe physical keycaps and logical keys only; no schema, dictionary
+//     or engine data distribution.
+//   - User-facing wording lives in Resources/Localizable.xcstrings (zh-Hans source,
+//     zh-Hant and ja translations) and is read through the package bundle.
+
+import PackageDescription
+
+let package = Package(
+    name: "KeyboardCore",
+    defaultLocalization: "zh-Hans",
+    platforms: [
+        .iOS(.v17),
+        .macOS(.v13),
+    ],
+    products: [
+        .library(name: "KeyboardCore", targets: ["KeyboardCore"])
+    ],
+    targets: [
+        .target(name: "KeyboardCore", resources: [.process("Resources")]),
+        .testTarget(
+            name: "KeyboardCoreTests",
+            dependencies: ["KeyboardCore"],
+            resources: [.process("Fixtures")]
+        ),
+    ],
+    swiftLanguageModes: [.v6]
+)

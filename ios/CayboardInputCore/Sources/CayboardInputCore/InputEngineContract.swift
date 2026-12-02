@@ -154,6 +154,7 @@ public enum CayboardKeyboardSettings {
     public static let englishLayoutKey = "cayboard.ios.englishLayout"
     public static let numberRowKey = "cayboard.ios.numberRow"
     public static let physicalSuggestionsKey = "cayboard.ios.physicalSuggestions"
+    public static let punctuationCommitsCandidateKey = "cayboard.ios.punctuationCommitsCandidate"
     public static let physicalAssociationDisabledKey = "disable_hardware_association"
     public static let isASCIIKey = "cayboard.ios.isASCII"
     public static let emojiStyleKey = "cayboard.ios.emojiStyle"

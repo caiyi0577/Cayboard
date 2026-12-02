@@ -84,6 +84,8 @@ struct CayboardEngineHandle {
     std::vector<std::string> t9PartialPinyins;
     std::vector<OwnedCandidate> candidates;
     std::vector<CayboardInputCandidate> candidateViews;
+    std::vector<OwnedCandidate> browsedCandidates;
+    std::vector<CayboardInputCandidate> browsedCandidateViews;
     std::vector<std::string> durableOrder;
     std::vector<const char*> durableOrderViews;
     std::vector<std::string> t9PinyinOptions;
@@ -816,6 +818,22 @@ void cayboard_engine_set_ascii_mode(CayboardEngineHandle* engine, int32_t enable
     AdvanceRevision(engine);
 }
 
+void cayboard_engine_set_physical_suggestions(CayboardEngineHandle* engine, int32_t enabled) {
+    if (!engine || !engine->initialized) return;
+    std::lock_guard<std::mutex> lock(engine->mutex);
+    engine->physicalSuggestionsEnabled = enabled != 0;
+    ReadSnapshot(engine);
+    AdvanceRevision(engine);
+}
+
+void cayboard_engine_set_punctuation_candidate_commit(CayboardEngineHandle* engine, int32_t enabled) {
+    if (!engine || !engine->initialized) return;
+    std::lock_guard<std::mutex> lock(engine->mutex);
+    engine->punctuationCommitsCandidate = enabled != 0;
+    ReadSnapshot(engine);
+    AdvanceRevision(engine);
+}
+
 void cayboard_engine_set_traditional_mode(CayboardEngineHandle* engine, int32_t enabled) {
     if (!engine || !engine->initialized || !engine->api->set_option) return;
     std::lock_guard<std::mutex> lock(engine->mutex);
@@ -1087,6 +1105,56 @@ int32_t cayboard_engine_snapshot(CayboardEngineHandle* engine, CayboardInputUpda
     std::lock_guard<std::mutex> lock(engine->mutex);
     std::memset(update, 0, sizeof(*update));
     Publish(engine, update);
+    return 1;
+}
+
+void cayboard_engine_acknowledge_commit(CayboardEngineHandle* engine) {
+    if (!engine || !engine->initialized) return;
+    std::lock_guard<std::mutex> lock(engine->mutex);
+    engine->committed.clear();
+    engine->learningDecoder.clear();
+    engine->learningInput.clear();
+    engine->learningText.clear();
+    engine->learningComment.clear();
+    engine->learningPinyin.clear();
+}
+
+int32_t cayboard_engine_read_candidates(CayboardEngineHandle* engine, size_t from_index, size_t count,
+                                       const CayboardInputCandidate** candidates, size_t* candidate_count,
+                                       char* error_buffer, size_t error_buffer_size) {
+    if (error_buffer && error_buffer_size) error_buffer[0] = '\0';
+    if (!engine || !candidates || !candidate_count || !engine->initialized || count == 0 || count > 512 ||
+        !engine->api->candidate_list_from_index || !engine->api->candidate_list_next ||
+        !engine->api->candidate_list_end) {
+        SetError(error_buffer, error_buffer_size, "invalid read-only candidate request");
+        return 0;
+    }
+    std::lock_guard<std::mutex> lock(engine->mutex);
+    engine->browsedCandidates.clear();
+    engine->browsedCandidateViews.clear();
+    RimeCandidateListIterator iterator{};
+    if (!engine->api->candidate_list_from_index(engine->session, &iterator, from_index)) {
+        SetError(error_buffer, error_buffer_size, "candidate list is unavailable");
+        return 0;
+    }
+    while (engine->browsedCandidates.size() < count && engine->api->candidate_list_next(&iterator)) {
+        const auto& item = iterator.candidate;
+        engine->browsedCandidates.push_back({CopyCString(item.text), CopyCString(item.comment),
+            static_cast<int32_t>(from_index + engine->browsedCandidates.size())});
+    }
+    engine->api->candidate_list_end(&iterator);
+    engine->browsedCandidateViews.reserve(engine->browsedCandidates.size());
+    for (const auto& item : engine->browsedCandidates) {
+        CayboardInputCandidate row{};
+        row.text = item.text.c_str();
+        row.comment = item.comment.c_str();
+        row.selection_kind = CAYBOARD_SELECTION_ENGINE;
+        row.candidate_index = item.index;
+        row.revision = engine->revision;
+        engine->browsedCandidateViews.push_back(row);
+    }
+    *candidates = engine->browsedCandidateViews.empty() ? nullptr : engine->browsedCandidateViews.data();
+    *candidate_count = engine->browsedCandidateViews.size();
     return 1;
 }
 

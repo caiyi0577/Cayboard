@@ -1,7 +1,6 @@
 import Combine
 import CayboardNativeBridge
 import CayboardInputCore
-import CayboardKeyboardExtension
 import CoreFoundation
 import SwiftUI
 
@@ -152,6 +151,9 @@ private final class SharedDefaults: ObservableObject {
     func setBool(_ key: String, value: Bool) {
         defaults.set(value, forKey: key)
         changed()
+    }
+    func stringValue(_ key: String, fallback: String) -> String {
+        defaults.string(forKey: key) ?? fallback
     }
     private func changed() {
         defaults.synchronize()

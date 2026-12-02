@@ -28,6 +28,27 @@ public struct OfflineResourceInstaller {
 
     public init() {}
 
+    /// Exact paths consumed by both the host deployer and the keyboard extension.
+    /// These are resolved only after the user has explicitly prepared the offline
+    /// dictionary bundle in the host app.
+    public func cayboardRuntimeDirectories() throws -> (shared: URL, user: URL, userID: String) {
+        guard let container = FileManager.default.containerURL(
+            forSecurityApplicationGroupIdentifier: Self.appGroupIdentifier
+        ) else { throw OfflineResourceInstallerError.appGroupUnavailable }
+        let root = container.appendingPathComponent("engine", isDirectory: true)
+        guard let revision = try? String(
+            contentsOf: root.appendingPathComponent("active-bundle"), encoding: .utf8
+        ).trimmingCharacters(in: .whitespacesAndNewlines), !revision.isEmpty,
+        isPrepared() else {
+            throw OfflineResourceInstallerError.invalidManifest
+        }
+        let shared = root.appendingPathComponent("resources", isDirectory: true)
+            .appendingPathComponent(revision, isDirectory: true)
+            .appendingPathComponent("shared", isDirectory: true)
+        let user = root.appendingPathComponent("user", isDirectory: true)
+        return (shared, user, try NativeCayboardInstallation.userID(in: root))
+    }
+
     public static func bundleSizeDescription(bundle: Bundle = .main) -> String {
         guard let archive = bundle.url(forResource: "CayboardNineKeyResources", withExtension: "zip"),
               let size = try? archive.resourceValues(forKeys: [.fileSizeKey]).fileSize else {

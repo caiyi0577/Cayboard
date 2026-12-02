@@ -2,11 +2,23 @@ name: Cayboard
 options:
   bundleIdPrefix: com.cayboard
   deploymentTarget:
-    iOS: "15.0"
+    iOS: "17.0"
   createIntermediateGroups: true
 packages:
   CayboardInputCore:
     path: CayboardInputCore
+  KeyboardCore:
+    path: CayboardSongyan/Packages/KeyboardCore
+  LayoutKit:
+    path: CayboardSongyan/Packages/LayoutKit
+  CandidateKit:
+    path: CayboardSongyan/Packages/CandidateKit
+  SkinKit:
+    path: CayboardSongyan/Packages/SkinKit
+  AppearanceKit:
+    path: CayboardSongyan/Packages/AppearanceKit
+  QuickContentKit:
+    path: CayboardSongyan/Packages/QuickContentKit
 settings:
   base:
     SWIFT_VERSION: "5.9"
@@ -27,13 +39,13 @@ targets:
         buildPhase: resources
       - path: ../app/src/main/assets/fixed-keyboard/NOTICE.txt
         buildPhase: resources
+      - path: CayboardSongyan/LICENSE
+        buildPhase: resources
     dependencies:
       - package: CayboardInputCore
         product: CayboardInputCore
       - package: CayboardInputCore
         product: CayboardNativeBridge
-      - package: CayboardInputCore
-        product: CayboardKeyboardExtension
       - target: CayboardKeyboard
         embed: true
     settings:
@@ -59,9 +71,45 @@ targets:
     platform: iOS
     sources:
       - path: CayboardKeyboard
+      - path: CayboardSongyan/Apps/SharedKeyboard
+        excludes:
+          - RimeBackend.swift
+          - RimePaths.swift
+          - OptionStore.swift
+          - KeyboardRecipeStore.swift
+          - KeyboardRecipeStore+Publication.swift
+          - KeyboardLearningTransfer.swift
+          - EngineOwnershipCoordinator.swift
+          - GrammarRuntimeReceiptStore.swift
+          - PublishedKeyboardProvider.swift
+          - S0Probe.swift
+          - KeyboardPresenceStamp.swift
+          - KeyboardSystemRequirements.swift
+      - path: Songyan/Apps/SharedKeyboard/LocalQuickContentModel.swift
+      - path: Songyan/Apps/SharedKeyboard/T9QuickSymbolModel.swift
+      - path: CayboardSongyan/Apps/KeyboardExtensionSources/ExtensionKeyboardPanel.swift
+    resources:
+      - path: ../app/src/main/assets/fixed-keyboard/dark/anjian.png
+      - path: CayboardSongyan/Resources/key-click-soft.wav
+      - path: CayboardSongyan/Resources/key-click-medium.wav
+      - path: CayboardSongyan/Resources/key-click-strong.wav
     dependencies:
       - package: CayboardInputCore
-        product: CayboardKeyboardExtension
+        product: CayboardInputCore
+      - package: CayboardInputCore
+        product: CayboardNativeBridge
+      - package: KeyboardCore
+        product: KeyboardCore
+      - package: LayoutKit
+        product: LayoutKit
+      - package: CandidateKit
+        product: CandidateKit
+      - package: SkinKit
+        product: SkinKit
+      - package: AppearanceKit
+        product: AppearanceKit
+      - package: QuickContentKit
+        product: QuickContentKit
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.cayboard.ios.keyboard
