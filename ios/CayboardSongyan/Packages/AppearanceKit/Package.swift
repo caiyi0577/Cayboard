@@ -1,4 +1,4 @@
-// swift-tools-version: 5.9
+// swift-tools-version: 6.0
 //
 // AppearanceKit: the combined "appearance project" document (keyboard skin + candidate area layout).
 //

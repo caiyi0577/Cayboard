@@ -1,4 +1,4 @@
-// swift-tools-version: 5.9
+// swift-tools-version: 6.0
 //
 // SkinKit: skin definitions (colors, fonts, key caps) and the keyboard appearance policy.
 // User-facing wording lives in Resources/Localizable.xcstrings (zh-Hans source, zh-Hant and ja
