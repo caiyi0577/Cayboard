@@ -126,7 +126,8 @@ if [[ "$BUILD_DESTINATION" == "signed" ]]; then
   SIGNING_ARGS=(CODE_SIGN_STYLE=Automatic DEVELOPMENT_TEAM="$IOS_DEVELOPMENT_TEAM" -allowProvisioningUpdates)
 fi
 
-xcodebuild archive \
+ARCHIVE_LOG="$ARCHIVE_OUTPUT/xcodebuild-archive.log"
+if ! xcodebuild archive \
   -project "$IOS_DIR/Cayboard.xcodeproj" \
   -scheme Cayboard \
   -sdk iphoneos \
@@ -134,7 +135,11 @@ xcodebuild archive \
   -destination 'generic/platform=iOS' \
   -archivePath "$ARCHIVE_OUTPUT/Cayboard.xcarchive" \
   DEBUG_INFORMATION_FORMAT=dwarf-with-dsym \
-  "${SIGNING_ARGS[@]}"
+  "${SIGNING_ARGS[@]}" > >(tee "$ARCHIVE_LOG") 2>&1; then
+  echo "Xcode archive failed. Compiler and build diagnostics follow: $ARCHIVE_LOG" >&2
+  grep -n -E -C 3 '(^|[[:space:]])error:|warning:|BUILD FAILED|ARCHIVE FAILED|SwiftCompile|CompileSwift' "$ARCHIVE_LOG" | tail -n 240 >&2 || true
+  exit 1
+fi
 
 APP="$ARCHIVE_OUTPUT/Cayboard.xcarchive/Products/Applications/Cayboard.app"
 test -d "$APP"
