@@ -56,7 +56,7 @@ public final class KeyboardController: ObservableObject {
         if let cayboard = session.engine as? CayboardBackend {
             return SpellingRailChoices.cayboardT9Options(cayboard.currentT9PinyinOptions)
         }
-        SpellingRailChoices.resolve(
+        return SpellingRailChoices.resolve(
             eligible: ambiguityEligible, input: snapshot.rawInput,
             revision: session.compositionRevision, report: ambiguityPicker.report,
             reportRevision: ambiguityPicker.revision,

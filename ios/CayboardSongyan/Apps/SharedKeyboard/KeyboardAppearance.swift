@@ -841,7 +841,7 @@ public struct KeyboardAppearance: Equatable, Sendable {
         if skin.id == CayboardKeyboardSkin.id, (role == "control" || role == "accent"), !secondary {
             return UIColor(red: 225.0 / 255, green: 227.0 / 255, blue: 229.0 / 255, alpha: 1)
         }
-        palette.text(on: Self.paletteRole(role), secondary: secondary)
+        return palette.text(on: Self.paletteRole(role), secondary: secondary)
     }
     /// Key labels and controls. An imported key-label font replaces the skin's family.
     public func uiFont(_ size: Double) -> UIFont {
