@@ -616,7 +616,7 @@ public final class NativeCayboardInputEngine: CayboardInputEngine, @unchecked Se
     }
 
     public func acknowledgeCommit() async {
-        await onQueue { engine in
+        try? await onQueue { engine in
             cayboard_engine_acknowledge_commit(engine)
             return ()
         }
