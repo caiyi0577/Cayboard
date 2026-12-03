@@ -134,36 +134,20 @@ extension KeyboardPanelView {
             showsExpandedCandidates: showsExpandedCandidates)
     }
 
+    private var usesCayboardNativeEngine: Bool { controller.session.engine is CayboardBackend }
+
     var usesConfiguredLayout: Bool { page == .letters && !controller.isEnglishMode && pageDefinition == nil }
 
-    /// The one phone-keypad shell serves the bundled T9 **and** any imported
-    /// definition with the same three-by-three digit structure, so both get the
-    /// identical geometry instead of the imported one falling back to a second,
-    /// differently-aligned renderer. 14/26-key rows can never match (their rows
-    /// never have exactly three keys of telephone digits).
+    /// The one phone-keypad shell serves the bundled T9 and imported phone definitions.
     var usesStandardT9: Bool {
-        if controller.session.engine is CayboardBackend { return page == .letters }
-        usesConfiguredLayout && usesPhoneDefinition
+        if usesCayboardNativeEngine { return page == .letters }
+        return usesConfiguredLayout && usesPhoneDefinition
     }
 
-    var usesPhoneDefinition: Bool { controller.session.engine is CayboardBackend || definitionFacts.isPhone }
-
-    /// Narrow visual-shell identity for the bundled T9: gates the injected quick-symbol rail,
-    /// the fixed Delete + separator rail and the fixed control row. Only rendered main-row
-    /// long-press menus may differ from the preset.
-    var isBuiltinPhonePad: Bool { controller.session.engine is CayboardBackend || definitionFacts.isBuiltinPhonePad }
-
-    /// The bundled 9-key with its preset first-key face: gates the live first-key title and hints.
-    var isBuiltinPhoneFace: Bool { controller.session.engine is CayboardBackend || definitionFacts.isBuiltinPhoneFace }
-
-    /// The known bundled phone9 primary gestures (first-key cycle, digit up-flick, declared
-    /// alternates) without any shell assumption. Never use it to gate injected chrome.
-    var isKnownPhone9Primary: Bool { controller.session.engine is CayboardBackend || definitionFacts.isKnownPhone9Primary }
-
-    /// Structural main-shell identity of a bundled merged letter layout (14-key, 18-key): the
-    /// shared merged pad + synthesized separator/Delete, while main-row faces/long-press menus are
-    /// rendered from the definition. DIY/imported shapes without the builtin metadata do not match.
-    var usesBundledMergedPad: Bool { usesConfiguredLayout && definitionFacts.isBundledMergedPad }
+    var usesPhoneDefinition: Bool { usesCayboardNativeEngine || definitionFacts.isPhone }
+    var isBuiltinPhonePad: Bool { usesCayboardNativeEngine || definitionFacts.isBuiltinPhonePad }
+    var isBuiltinPhoneFace: Bool { usesCayboardNativeEngine || definitionFacts.isBuiltinPhoneFace }
+    var isKnownPhone9Primary: Bool { usesCayboardNativeEngine || definitionFacts.isKnownPhone9Primary }
 
     /// Whether the current **physical definition** proves support for compact spelling (composition disambiguation + read-only reading browse).
     ///

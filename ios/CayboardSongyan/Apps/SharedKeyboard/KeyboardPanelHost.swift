@@ -285,15 +285,20 @@ public struct KeyboardPanelHost: View {
     }
 
     public var body: some View {
+        panelLifecycleSurface
+            .environment(\.keyboardAppearance, appearance)
+            .environment(\.keyboardTouchDownFeedback, { KeyboardFeedbackService.shared.keyTouchDown() })
+    }
+
+    private var styledPanelSurface: some View {
         phaseSurface
-            // Every scroller in the keyboard (built-in or DIY layout, tools, symbols,
-            // error details) inherits this: iOS 26's soft edge blur never applies.
             .sharpCandidateScrollEdges()
             .background(session.isCayboardRuntime ? appearance.color("panel") : .clear)
             .environment(\.colorScheme, session.isCayboardRuntime ? .dark : colorScheme)
-            // The Host owns the external budget in every phase. A physical-layout
-            // capability change must reach UIInputView even if the ready subtree
-            // is replaced in the same SwiftUI update.
+    }
+
+    private var appearanceLifecycleSurface: some View {
+        styledPanelSurface
             .onAppear {
                 KeyboardKeyFeelPreferences.refresh()
                 CandidateTextSizePreferences.refresh()
@@ -330,25 +335,19 @@ public struct KeyboardPanelHost: View {
             .onAppear(perform: reloadStoredLayouts)
             .onAppear(perform: reloadAppearance)
             .onAppear(perform: reloadShuangpinHints)
-            // On leaving, invalidate in-flight read tasks so a late old read cannot overwrite the next appearance's snapshot.
             .onDisappear {
                 layoutReadGate.invalidate()
                 appearanceReadGate.invalidate()
                 shuangpinHintReadGate.invalidate()
             }
-            // Appearance has a single change channel, so skin and candidate area always come from one re-read.
+    }
+
+    private var panelLifecycleSurface: some View {
+        appearanceLifecycleSurface
             .onReceive(NotificationCenter.default.publisher(for: .keyboardAppearanceChanged)) { _ in reloadAppearance()
             }
-            // A keyboard extension has no app lifecycle: `UIApplication.didBecomeActiveNotification` never fires
-            // in an extension. The extension controller therefore increments the counter explicitly each time it
-            // gets a new host (`viewWillAppear`, including unlock / return from another app); the host typing
-            // area does not inject it (`nil`) and keeps reading on onAppear.
-            // A new host binding is a new presentation: re-read shared preferences.
             .onChange(of: hostBindingTick) {
                 adoptBudgetedShell()
-                // The panel only reports when its report changes. A board whose rows the saved
-                // selection cannot name (one picked by the input method) would otherwise keep the
-                // budget's row count and lose its control row below the shell.
                 applyReadingRowReport()
                 KeyboardKeyFeelPreferences.refresh()
                 CandidateTextSizePreferences.refresh()
@@ -369,17 +368,12 @@ public struct KeyboardPanelHost: View {
                 reloadAppearance()
                 reloadShuangpinHints()
             }
-            .onReceive(NotificationCenter.default.publisher(for: Notification.Name("keyboard.shuangpinHints.changed")))
-        { _ in
-            reloadShuangpinHints()
-        }
-            // When the layout source settles / the registry arrives, re-evaluate the latest report (the report itself may be unchanged).
+            .onReceive(NotificationCenter.default.publisher(for: Notification.Name("keyboard.shuangpinHints.changed"))) { _ in
+                reloadShuangpinHints()
+            }
             .onChange(of: resolvedLayoutSourceSettled) { applyReadingRowReport() }
             .onChange(of: registryAvailable) { applyReadingRowReport() }
             .onChange(of: readingPlacement) { applyReadingRowReport() }
-            .environment(\.keyboardAppearance, appearance)
-            // SwiftUI controls (candidates, bar controls, readings, tools buttons) give the key feedback on press.
-            .environment(\.keyboardTouchDownFeedback, { KeyboardFeedbackService.shared.keyTouchDown() })
     }
 
     /// Every settled phase uses the same fixed outer height. On a cold-start cache miss or right after a

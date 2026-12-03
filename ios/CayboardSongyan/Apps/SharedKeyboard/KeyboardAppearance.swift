@@ -37,11 +37,11 @@ public enum CandidateTextSizePreferences {
 
     private static func load() -> CandidateTextSize {
         let size = defaults.object(forKey: CayboardKeyboardSettings.candidateTextSizeKey) as? Int ?? 19
-        switch size {
-        case ..<17: .small
-        case 17...20: .standard
-        case 21: .large
-        default: .extraLarge
+        return switch size {
+        case ..<17: CandidateTextSize.small
+        case 17...20: CandidateTextSize.standard
+        case 21: CandidateTextSize.large
+        default: CandidateTextSize.extraLarge
         }
     }
 
