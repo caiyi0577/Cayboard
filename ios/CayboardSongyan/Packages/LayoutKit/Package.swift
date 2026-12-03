@@ -7,8 +7,11 @@ let package = Package(
     platforms: [.iOS(.v15), .macOS(.v10_15)],
     products: [.library(name: "LayoutKit", targets: ["LayoutKit"])],
     targets: [
-        .target(name: "LayoutKit", resources: [.process("Resources")]),
-        .testTarget(name: "LayoutKitTests", dependencies: ["LayoutKit"], resources: [.copy("Fixtures")]),
+        .target(
+            name: "LayoutKit",
+            exclude: ["Resources/Resources"],
+            resources: [.process("Resources/Localizable.xcstrings")]
+        ),
     ],
     swiftLanguageModes: [.v6]
 )

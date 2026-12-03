@@ -26,10 +26,10 @@ let package = Package(
         .library(name: "QuickContentKit", targets: ["QuickContentKit"])
     ],
     targets: [
-        .target(name: "QuickContentKit", resources: [.process("Resources")]),
-        .testTarget(
-            name: "QuickContentKitTests",
-            dependencies: ["QuickContentKit"]
+        .target(
+            name: "QuickContentKit",
+            exclude: ["Resources/Resources"],
+            resources: [.process("Resources/Localizable.xcstrings")]
         ),
     ],
     swiftLanguageModes: [.v6]

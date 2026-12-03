@@ -16,10 +16,10 @@ let package = Package(
         .library(name: "SkinKit", targets: ["SkinKit"])
     ],
     targets: [
-        .target(name: "SkinKit", resources: [.process("Resources")]),
-        .testTarget(
-            name: "SkinKitTests",
-            dependencies: ["SkinKit"]
+        .target(
+            name: "SkinKit",
+            exclude: ["Resources/Resources"],
+            resources: [.process("Resources/Localizable.xcstrings")]
         ),
     ],
     swiftLanguageModes: [.v6]

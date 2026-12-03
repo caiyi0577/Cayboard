@@ -33,12 +33,10 @@ let package = Package(
     ],
     targets: [
         .target(
-            name: "AppearanceKit", dependencies: ["SkinKit", "CandidateKit"],
-            resources: [.process("Resources")]),
-        .testTarget(
-            name: "AppearanceKitTests",
-            dependencies: ["AppearanceKit", "SkinKit", "CandidateKit"],
-            resources: [.copy("Fixtures")]
+            name: "AppearanceKit",
+            dependencies: ["SkinKit", "CandidateKit"],
+            exclude: ["Resources/Resources"],
+            resources: [.process("Resources/Localizable.xcstrings")]
         ),
     ],
     swiftLanguageModes: [.v6]

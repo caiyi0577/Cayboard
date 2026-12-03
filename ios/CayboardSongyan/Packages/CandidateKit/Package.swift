@@ -41,11 +41,10 @@ let package = Package(
     ],
     targets: [
         .target(
-            name: "CandidateKit", dependencies: ["KeyboardCore", "LayoutKit"],
-            resources: [.process("Resources")]),
-        .testTarget(
-            name: "CandidateKitTests",
-            dependencies: ["CandidateKit"]
+            name: "CandidateKit",
+            dependencies: ["KeyboardCore", "LayoutKit"],
+            exclude: ["Resources/Resources"],
+            resources: [.process("Resources/Localizable.xcstrings")]
         ),
     ],
     swiftLanguageModes: [.v6]

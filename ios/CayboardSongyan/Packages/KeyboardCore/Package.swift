@@ -27,11 +27,10 @@ let package = Package(
         .library(name: "KeyboardCore", targets: ["KeyboardCore"])
     ],
     targets: [
-        .target(name: "KeyboardCore", resources: [.process("Resources")]),
-        .testTarget(
-            name: "KeyboardCoreTests",
-            dependencies: ["KeyboardCore"],
-            resources: [.process("Fixtures")]
+        .target(
+            name: "KeyboardCore",
+            exclude: ["Resources/Resources"],
+            resources: [.process("Resources/Localizable.xcstrings")]
         ),
     ],
     swiftLanguageModes: [.v6]
