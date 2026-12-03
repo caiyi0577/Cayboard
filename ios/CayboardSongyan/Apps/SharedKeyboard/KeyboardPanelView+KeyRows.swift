@@ -148,6 +148,7 @@ extension KeyboardPanelView {
     var isBuiltinPhonePad: Bool { usesCayboardNativeEngine || definitionFacts.isBuiltinPhonePad }
     var isBuiltinPhoneFace: Bool { usesCayboardNativeEngine || definitionFacts.isBuiltinPhoneFace }
     var isKnownPhone9Primary: Bool { usesCayboardNativeEngine || definitionFacts.isKnownPhone9Primary }
+    var usesBundledMergedPad: Bool { usesConfiguredLayout && definitionFacts.isBundledMergedPad }
 
     /// Whether the current **physical definition** proves support for compact spelling (composition disambiguation + read-only reading browse).
     ///
