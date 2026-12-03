@@ -166,11 +166,47 @@ jobs:
           PY
 
       - name: Build device IPA
+        id: build_device_ipa
         env:
           IOS_DEVELOPMENT_TEAM: ${{ secrets.IOS_DEVELOPMENT_TEAM }}
           IOS_EXPORT_OPTIONS_PLIST_BASE64: ${{ secrets.IOS_EXPORT_OPTIONS_PLIST_BASE64 }}
           IOS_BUILD_DESTINATION: ${{ inputs.signed && 'signed' || 'unsigned' }}
         run: ios/build-ios.sh
+
+      - name: Extract Xcode archive diagnostics
+        if: failure() && steps.build_device_ipa.outcome == 'failure'
+        run: |
+          python3 - <<'PY'
+          import pathlib
+          import re
+
+          log = pathlib.Path("ios/build/ipa/xcodebuild-archive.log")
+          if not log.is_file():
+              raise SystemExit("Xcode archive log was not created")
+          lines = log.read_text(encoding="utf-8", errors="replace").splitlines()
+          matches = [i for i, line in enumerate(lines) if re.search(r"\berror\s*:\s*|fatal error|SwiftCompile.*failed|CompileSwift.*failed|Command .* failed", line, re.I)]
+          if not matches:
+              print("No compiler diagnostic matched the primary patterns. Last 120 log lines follow:")
+              for line in lines[-120:]:
+                  print(line[:2000])
+          else:
+              print(f"Found {len(matches)} Xcode error/failed lines in {log}:")
+              emitted = set()
+              for index in matches[-40:]:
+                  for line_index in range(max(0, index - 2), min(len(lines), index + 3)):
+                      if line_index not in emitted:
+                          print(f"{line_index + 1}: {lines[line_index][:2000]}")
+                          emitted.add(line_index)
+          PY
+
+      - name: Preserve Xcode archive logs
+        if: failure() && steps.build_device_ipa.outcome == 'failure'
+        uses: actions/upload-artifact@v7
+        with:
+          name: cayboard-ios-xcode-diagnostics-${{ github.run_number }}
+          path: ios/build/ipa/xcodebuild-archive.log
+          if-no-files-found: warn
+          compression-level: 6
 
       - name: Verify IPA and embedded keyboard
         env:
