@@ -85,8 +85,8 @@ targets:
           - S0Probe.swift
           - KeyboardPresenceStamp.swift
           - KeyboardSystemRequirements.swift
-      - path: Songyan/Apps/SharedKeyboard/LocalQuickContentModel.swift
-      - path: Songyan/Apps/SharedKeyboard/T9QuickSymbolModel.swift
+      - path: CayboardSongyan/Apps/SharedKeyboard/LocalQuickContentModel.swift
+      - path: CayboardSongyan/Apps/SharedKeyboard/T9QuickSymbolModel.swift
       - path: CayboardSongyan/Apps/KeyboardExtensionSources/ExtensionKeyboardPanel.swift
     resources:
       - path: ../app/src/main/assets/fixed-keyboard/dark/anjian.png
