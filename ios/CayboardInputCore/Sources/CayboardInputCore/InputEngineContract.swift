@@ -171,7 +171,6 @@ public enum CayboardKeyboardSettings {
     public static let wideCandidateSpacingKey = "wide_candidate_spacing"
     public static let smartPredictionEnabledKey = "cayboard.ios.smartPredictionEnabled"
     public static let punctuationFullWidthKey = "cayboard.ios.punctuationFullWidth"
-    public static let punctuationCommitsCandidateKey = "cayboard.ios.punctuationCommitsCandidate"
     public static let settingsURLKey = "cayboard.ios.settingsURL"
     public static let candidateDictionaryDatabase = "user_t9.db"
     public static let candidateDictionaryWal = "user_t9.db-wal"
