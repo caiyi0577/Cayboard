@@ -1,4 +1,5 @@
 import CandidateKit
+import CayboardInputCore
 import KeyboardCore
 import LayoutKit
 import QuickContentKit

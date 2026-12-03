@@ -1,3 +1,4 @@
+import CayboardInputCore
 import Foundation
 
 public enum KeyboardCompositionPreferences {

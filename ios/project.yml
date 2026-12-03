@@ -73,6 +73,7 @@ targets:
       - path: CayboardKeyboard
       - path: CayboardSongyan/Apps/SharedKeyboard
         excludes:
+          - CayboardInputPreferences.swift
           - RimeBackend.swift
           - RimePaths.swift
           - OptionStore.swift
@@ -85,6 +86,7 @@ targets:
           - S0Probe.swift
           - KeyboardPresenceStamp.swift
           - KeyboardSystemRequirements.swift
+          - ScriptFetchHost.swift
       - path: CayboardSongyan/Apps/SharedKeyboard/LocalQuickContentModel.swift
       - path: CayboardSongyan/Apps/SharedKeyboard/T9QuickSymbolModel.swift
       - path: CayboardSongyan/Apps/KeyboardExtensionSources/ExtensionKeyboardPanel.swift

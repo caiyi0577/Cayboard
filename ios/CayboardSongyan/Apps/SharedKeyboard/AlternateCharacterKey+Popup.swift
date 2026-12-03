@@ -196,12 +196,6 @@ extension AlternateCharacterKey.CharacterButton {
         scroll.layer.borderColor = appearance.uiColor("border").cgColor
         scroll.isUserInteractionEnabled = false
         scroll.accessibilityElementsHidden = true  // VoiceOver uses ordered custom actions.
-        // iOS 26 blurs scroll edges by default. The popup is clamped inside the
-        // shorter 26-key panel, so the list scrolls and the top option was blurred.
-        if #available(iOS 26.0, *) {
-            scroll.topEdgeEffect.isHidden = true
-            scroll.bottomEdgeEffect.isHidden = true
-        }
         for (index, alternateIndex) in cellAlternates.enumerated() {
             let alternate = alternates[alternateIndex]
             let label = UILabel()

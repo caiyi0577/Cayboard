@@ -1,5 +1,6 @@
 import CandidateKit
 import Combine
+import CayboardInputCore
 import Foundation
 import KeyboardCore
 import LayoutKit
@@ -129,7 +130,7 @@ extension KeyboardController {
         guard !retired else { return }
         session.reloadOptions()
         if let message = (session.engine as? CayboardBackend)?.lastErrorText {
-            Self.diagnosticLogger.error("option reload failed: \(message, privacy: .private)")
+            Self.diagnosticLogger.error("option reload failed: \(message)")
             optionError = String(localized: "无法读取当前方案的选项，请重试。")
         }
     }
@@ -140,7 +141,7 @@ extension KeyboardController {
             try session.setOption(name, value: value)
             optionError = nil
         } catch {
-            Self.diagnosticLogger.error("option save failed: \(String(describing: error), privacy: .private)")
+            Self.diagnosticLogger.error("option save failed: \(String(describing: error))")
             optionError = String(localized: "未能保存选项，请重试。")
         }
     }

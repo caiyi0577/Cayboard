@@ -1,5 +1,6 @@
 import CandidateKit
 import Combine
+import CayboardInputCore
 import KeyboardCore
 import LayoutKit
 import SwiftUI
@@ -141,23 +142,23 @@ extension KeyboardPanelView {
     /// differently-aligned renderer. 14/26-key rows can never match (their rows
     /// never have exactly three keys of telephone digits).
     var usesStandardT9: Bool {
-        if session.isCayboardRuntime { return page == .letters }
+        if controller.session.engine is CayboardBackend { return page == .letters }
         usesConfiguredLayout && usesPhoneDefinition
     }
 
-    var usesPhoneDefinition: Bool { session.isCayboardRuntime || definitionFacts.isPhone }
+    var usesPhoneDefinition: Bool { controller.session.engine is CayboardBackend || definitionFacts.isPhone }
 
     /// Narrow visual-shell identity for the bundled T9: gates the injected quick-symbol rail,
     /// the fixed Delete + separator rail and the fixed control row. Only rendered main-row
     /// long-press menus may differ from the preset.
-    var isBuiltinPhonePad: Bool { session.isCayboardRuntime || definitionFacts.isBuiltinPhonePad }
+    var isBuiltinPhonePad: Bool { controller.session.engine is CayboardBackend || definitionFacts.isBuiltinPhonePad }
 
     /// The bundled 9-key with its preset first-key face: gates the live first-key title and hints.
-    var isBuiltinPhoneFace: Bool { session.isCayboardRuntime || definitionFacts.isBuiltinPhoneFace }
+    var isBuiltinPhoneFace: Bool { controller.session.engine is CayboardBackend || definitionFacts.isBuiltinPhoneFace }
 
     /// The known bundled phone9 primary gestures (first-key cycle, digit up-flick, declared
     /// alternates) without any shell assumption. Never use it to gate injected chrome.
-    var isKnownPhone9Primary: Bool { session.isCayboardRuntime || definitionFacts.isKnownPhone9Primary }
+    var isKnownPhone9Primary: Bool { controller.session.engine is CayboardBackend || definitionFacts.isKnownPhone9Primary }
 
     /// Structural main-shell identity of a bundled merged letter layout (14-key, 18-key): the
     /// shared merged pad + synthesized separator/Delete, while main-row faces/long-press menus are

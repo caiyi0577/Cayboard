@@ -1,5 +1,6 @@
 import AVFoundation
 import CoreHaptics
+import CayboardInputCore
 import QuartzCore
 import UIKit
 

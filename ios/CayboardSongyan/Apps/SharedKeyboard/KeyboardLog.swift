@@ -2,6 +2,21 @@ import OSLog
 import UIKit
 import os
 
+extension Logger {
+    static let songyanSubsystem = "app.cayboard.ios"
+    static let keyboardExtension = Logger(subsystem: songyanSubsystem, category: "KeyboardExtension")
+    static let keyboardController = Logger(subsystem: songyanSubsystem, category: "KeyboardController")
+    static let keyboardPadSession = Logger(subsystem: songyanSubsystem, category: "KeyboardPadSession")
+    static let keyboardLifecycle = Logger(subsystem: songyanSubsystem, category: "KeyboardLifecycle")
+    static let keyboardStall = Logger(subsystem: songyanSubsystem, category: "KeyboardStall")
+    static let keyboardTiming = Logger(subsystem: songyanSubsystem, category: "KeyboardTiming")
+    static let keyboardStorage = Logger(subsystem: songyanSubsystem, category: "KeyboardStorage")
+    static let debugProbe = Logger(subsystem: songyanSubsystem, category: "DebugProbe")
+    static let keyboardPreparation = Logger(subsystem: songyanSubsystem, category: "KeyboardPreparation")
+    static let scriptAddon = Logger(subsystem: songyanSubsystem, category: "ScriptAddon")
+    static let keyboardSave = Logger(subsystem: songyanSubsystem, category: "KeyboardSave")
+}
+
 public enum KeyboardLifecycleDiagnostics {
     public static func emit(_ event: String, _ fields: [String: String] = [:]) {}
     public static func measureAsync<T: Sendable>(_ name: String, operation: () async -> T) async -> T {

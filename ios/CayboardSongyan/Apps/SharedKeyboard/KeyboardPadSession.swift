@@ -195,7 +195,7 @@ public final class KeyboardPadSession: ObservableObject {
             guard publishedKeyboardsGate.accepts(token) else { return }
             // A failed read is not "no keyboards": keep the old list and surface the error.
             Self.diagnosticLogger.error(
-                "published keyboard read failed: \(error.localizedDescription, privacy: .private)")
+                "published keyboard read failed: \(error.localizedDescription)")
             applyPublishedKeyboards(publishedKeyboards, error: String(localized: "无法读取我的键盘，请稍后重试。"))
         }
     }
@@ -636,7 +636,7 @@ public final class KeyboardPadSession: ObservableObject {
                 // external holder retains it; releasing the reference must not precede shutdown.
                 // EngineBackend is not Sendable; its calls are serialized on EngineOpQueue.
                 nonisolated(unsafe) let old = runningEngine
-                await EngineOpQueue.async { old?.shutdown() }
+                try? await EngineOpQueue.async { old?.shutdown() }
                 runningEngine = nil
                 backend = nil
             })
@@ -664,7 +664,7 @@ public final class KeyboardPadSession: ObservableObject {
                 availableLayouts = current?.availableLayouts ?? KeyboardLayoutKind.allCases
             } catch {
                 Self.diagnosticLogger.error(
-                    "resource resolver failed: \(error.localizedDescription, privacy: .private)")
+                    "resource resolver failed: \(error.localizedDescription)")
                 if routeState.isCurrent(generation) { phase = .failed(String(localized: "无法读取输入方案，请重试。")) }
                 return
             }
@@ -759,7 +759,7 @@ public final class KeyboardPadSession: ObservableObject {
             }
         } catch {
             routeState.clearPending(token: generation)
-            Self.diagnosticLogger.error("engine start failed: \(String(describing: error), privacy: .private)")
+            Self.diagnosticLogger.error("engine start failed: \(String(describing: error))")
             if routeState.isCurrent(generation) {
                 phase = .failed(String(localized: "键盘引擎未能启动，请重试。"))
             }
@@ -771,7 +771,7 @@ public final class KeyboardPadSession: ObservableObject {
         // 4. Stale boot (a switch/shutdown happened meanwhile): shut down the just-started engine and exit,
         //    so at most one active engine exists in the process at any time and old results never land on new state.
         guard routeState.isCurrent(generation) else {
-            await EngineOpQueue.async { engine.shutdown() }
+            try? await EngineOpQueue.async { engine.shutdown() }
             return
         }
         suspendedComposition = nil
@@ -787,7 +787,7 @@ public final class KeyboardPadSession: ObservableObject {
         //    `beginBoot()` (restart/switch) sets `.starting` again and `cancel()` (shutdown) already set
         //    `.failed`, so no ownerless `.starting` is left behind.
         guard routeState.commitReady(bootRouteKey, token: generation) else {
-            await EngineOpQueue.async { engine.shutdown() }
+            try? await EngineOpQueue.async { engine.shutdown() }
             return
         }
 
@@ -827,7 +827,7 @@ public final class KeyboardPadSession: ObservableObject {
             guard let self else { return }
             self.transitionError = message
             if let reason = ctrl?.session.inputUnavailableReason {
-                Self.diagnosticLogger.error("input became unavailable: \(reason, privacy: .private)")
+                Self.diagnosticLogger.error("input became unavailable: \(reason)")
                 self.selectedSchemaID = ctrl?.session.selectedSchemaID ?? ""
                 self.phase = .failed(String(localized: "当前输入方案无法启用，已保留原布局；请重试或改用其他方案。"))
             }
@@ -882,10 +882,10 @@ public final class KeyboardPadSession: ObservableObject {
         // engine actually activated (which can differ from the published request).
         Self.diagnosticLogger.info(
             """
-            resource active id=\(resolvedSet.id, privacy: .public) \
-            prebuilt=\(resolvedSet.prebuiltDirectory != nil, privacy: .public) \
-            schema=\(ctrl.selectedSchemaID, privacy: .public) layout=\(ctrl.layout.rawValue, privacy: .public) \
-            requested=\(resolvedSet.selectedSchemaID ?? "-", privacy: .public)
+            resource active id=\(resolvedSet.id) \
+            prebuilt=\(resolvedSet.prebuiltDirectory != nil) \
+            schema=\(ctrl.selectedSchemaID) layout=\(ctrl.layout.rawValue) \
+            requested=\(resolvedSet.selectedSchemaID ?? "-")
             """)
         // Record this boot's real session target; a same-source same-generation retry keeps it, and only a new source generation follows the new published selection.
         selectionTarget = SelectionTarget(

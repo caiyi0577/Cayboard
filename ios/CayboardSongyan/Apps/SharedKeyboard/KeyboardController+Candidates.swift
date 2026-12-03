@@ -1,5 +1,6 @@
 import CandidateKit
 import Combine
+import CayboardInputCore
 import Foundation
 import KeyboardCore
 import LayoutKit
@@ -296,7 +297,7 @@ extension KeyboardController {
         }
         if layout != prevLayout {
             if let message = (session.engine as? CayboardBackend)?.lastErrorText {
-                Self.diagnosticLogger.error("option refresh after layout change failed: \(message, privacy: .private)")
+                Self.diagnosticLogger.error("option refresh after layout change failed: \(message)")
                 optionError = String(localized: "无法读取当前方案的选项，请重试。")
             } else {
                 optionError = nil

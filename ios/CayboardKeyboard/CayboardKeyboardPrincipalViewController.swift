@@ -19,7 +19,6 @@ final class CayboardKeyboardPrincipalViewController: UIInputViewController {
         let session = KeyboardPadSession(layout: layout)
         session.setHostVisibility(false)
         session.enablesOfflineBundledInput = true
-        session.availableLayouts = [.phone9, .qwerty26]
         session.publishedKeyboardProvider = StaticPublishedKeyboardListProvider([
             UserKeyboard(inputMethodID: "t9_pinyin", inputMethodName: "中文九键", layout: .phone9),
             UserKeyboard(inputMethodID: "cayboard_pinyin", inputMethodName: "中文拼音", layout: .qwerty26),
@@ -31,7 +30,7 @@ final class CayboardKeyboardPrincipalViewController: UIInputViewController {
         return session
     }()
 
-    private var session = Self.processSession
+    private lazy var session = Self.processSession
     private var isBoundHost = false
     private var pendingMarked: MarkedComposition?
     private var markedDocumentID: UUID?
@@ -176,7 +175,7 @@ final class CayboardKeyboardPrincipalViewController: UIInputViewController {
             onAppearanceChange: { _ in },
             onPresentationBudgetChange: { [weak self] in self?.applyPresentationBudget($0) },
             openHostApp: { [weak self] url, completion in HostAppLink.open(url, from: self, completion: completion) },
-            dismissKeyboard: nil,
+            dismissKeyboard: {},
             toolPanel: nil,
             toolPanelEntry: nil)
         let hosting = UIHostingController(rootView: host)

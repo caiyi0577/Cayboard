@@ -323,8 +323,8 @@ public final class CayboardBackend: EngineBackend, @unchecked Sendable {
     public var currentIsTraditional: Bool { lock.withLock { storedComposition.isTraditional } }
     public func optionStates() throws -> [EngineOptionState] { [] }
     public func setOption(_ name: String, value: Bool) throws -> EngineSnapshot {
-        if name == "traditionalization" { return try setTraditional(value) }
-        if name == "ascii_mode" { return try setASCII(value) }
+        if name == "traditionalization" { return try setTraditional(enabled: value) }
+        if name == "ascii_mode" { return try setASCII(enabled: value) }
         if name == "physical_suggestions" { return try setPhysicalSuggestions(enabled: value) }
         if name == "punctuation_candidate_commit" { return try setPunctuationCandidateCommit(enabled: value) }
         throw EngineBackendError.operationFailed("输入设置由 Cayboard 设置页统一管理")

@@ -1,5 +1,6 @@
 import AppearanceKit
 import CandidateKit
+import CayboardInputCore
 import KeyboardCore
 import LayoutKit
 import SkinKit
@@ -686,6 +687,7 @@ public struct KeyboardInitialPresentation {
 /// resolutions on the main thread, so the resolved palette is shared per
 /// `(skin, dark)` and fonts/measurements are cached process-wide.
 public struct KeyboardAppearance: Equatable, Sendable {
+    public var heightPreset: KeyboardHeightPreset = .standard
     public var skin: SkinDefinition {
         didSet { palette = KeyboardPalette.resolve(skin: skin, dark: dark, tray: drawsSkinBackground) }
     }
@@ -734,6 +736,7 @@ public struct KeyboardAppearance: Equatable, Sendable {
     /// an identical appearance.
     public static func == (lhs: KeyboardAppearance, rhs: KeyboardAppearance) -> Bool {
         lhs.dark == rhs.dark && lhs.skin == rhs.skin && lhs.keyGapScale == rhs.keyGapScale
+            && lhs.heightPreset == rhs.heightPreset
             && lhs.scalesKeyGaps == rhs.scalesKeyGaps
             && lhs.drawsSkinBackground == rhs.drawsSkinBackground
             && lhs.candidateTextSize == rhs.candidateTextSize
