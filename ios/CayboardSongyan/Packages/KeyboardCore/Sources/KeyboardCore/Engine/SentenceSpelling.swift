@@ -62,11 +62,18 @@ public enum SentenceSpelling {
             // start of an unrelated common one (`men`).
             let fits: (String) -> Bool = last ? begun : exact
             let evidence = proven + remembered
-            let chosen =
-                proven.first(where: fits) ?? remembered.first(where: fits) ?? vocabulary.first(where: fits)
-                ?? common.exact[segment] ?? (last ? common.begun[segment] : nil)
-                ?? evidence.first(where: begun) ?? common.begun[segment]
-                ?? evidence.first(where: transposed) ?? common.transposed[String(segment.sorted())]
+            let exactCommon = common.exact[segment]
+            let partialCommon = last ? common.begun[segment] : nil
+            let transposedCommon = common.transposed[String(segment.sorted())]
+            var chosen = proven.first(where: fits)
+            if chosen == nil { chosen = remembered.first(where: fits) }
+            if chosen == nil { chosen = vocabulary.first(where: fits) }
+            if chosen == nil { chosen = exactCommon }
+            if chosen == nil { chosen = partialCommon }
+            if chosen == nil { chosen = evidence.first(where: begun) }
+            if chosen == nil { chosen = common.begun[segment] }
+            if chosen == nil { chosen = evidence.first(where: transposed) }
+            if chosen == nil { chosen = transposedCommon }
             if let chosen {
                 spelled.append(begun(chosen) && !exact(chosen) ? String(chosen.prefix(segment.count)) : chosen)
             } else {
