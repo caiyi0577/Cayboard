@@ -148,7 +148,7 @@ public struct KeyboardPageFooterGeometry: Equatable, Sendable {
         if isDefaultFooter(keys: keys, slots: slots, policy: policy) { return slots }
         let rest = slots.filter { $0 != .globe }
         guard rest.count < slots.count else { return nil }
-        for earlier in [[.globe] + rest, Array(rest.prefix(1)) + [.globe] + rest.dropFirst()]
+        for earlier in [[.globe] + rest, Array(rest.prefix(1)) + [.globe] + Array(rest.dropFirst())]
         where earlier != slots && isDefaultFooter(keys: keys, slots: earlier, policy: policy) {
             return earlier
         }
