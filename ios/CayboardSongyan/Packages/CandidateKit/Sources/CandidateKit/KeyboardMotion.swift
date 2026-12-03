@@ -159,15 +159,11 @@ private struct KeyboardPressFeedback: ViewModifier {
 }
 
 public extension View {
-    /// iOS 26 adds an automatic soft scroll-edge blur. Candidate and spelling
-    /// glyphs must remain fully legible through a drag, including at the edge.
+    /// Candidate and spelling glyphs must remain fully legible through a drag,
+    /// including at the edge. Avoid version-specific scroll-edge effects here.
     @ViewBuilder
     func sharpCandidateScrollEdges() -> some View {
-        if #available(iOS 26.0, macOS 26.0, *) {
-            self.scrollEdgeEffectHidden(true, for: .all)
-        } else {
-            self
-        }
+        self
     }
 
     /// Apply to a label with its intended clipping shape, never to a whole keyboard.

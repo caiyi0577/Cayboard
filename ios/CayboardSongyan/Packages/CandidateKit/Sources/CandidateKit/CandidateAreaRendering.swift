@@ -541,7 +541,8 @@ struct CollapsedCandidateRow: View {
         let highlighted = context.isHighlighted(entry)
         // Narrow cells (about 50pt when five items fill the row) shrink their padding automatically so text keeps fidelity and a
         // two-character candidate is not truncated to an ellipsis for padding; wide cells restore the configured cellPaddingX.
-        let padX = min(stripDefinition.cellPaddingX, max(4, (width - 40) / 2))
+        let configuredPadX = CGFloat(stripDefinition.cellPaddingX)
+        let padX = min(configuredPadX, max(CGFloat(4), (width - CGFloat(40)) / CGFloat(2)))
         let maxText = max(20, width - padX * 2)
         // The engine comment is drawn on the candidate's own line, so it adds width but no height. Scaling the block
         // with `scaleEffect` to fit a limited header budget triggers offscreen resampling and turns the whole
