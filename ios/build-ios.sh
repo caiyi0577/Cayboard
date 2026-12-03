@@ -137,7 +137,7 @@ if ! xcodebuild archive \
   DEBUG_INFORMATION_FORMAT=dwarf-with-dsym \
   "${SIGNING_ARGS[@]}" > >(tee "$ARCHIVE_LOG") 2>&1; then
   echo "Xcode archive failed. Compiler and build diagnostics follow: $ARCHIVE_LOG" >&2
-  grep -n -E -C 3 '(^|[[:space:]])error:|warning:|BUILD FAILED|ARCHIVE FAILED|SwiftCompile|CompileSwift' "$ARCHIVE_LOG" | tail -n 240 >&2 || true
+  grep -n -E -C 2 '(^|[[:space:]])(fatal )?error:|BUILD FAILED|ARCHIVE FAILED' "$ARCHIVE_LOG" | tail -n 100 >&2 || true
   exit 1
 fi
 
