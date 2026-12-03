@@ -283,7 +283,7 @@ public final class NativeCayboardInputEngine: CayboardInputEngine, @unchecked Se
         }
     }
 
-    private func onQueueSynchronously<T>(_ operation: (OpaquePointer) throws -> T) throws -> T {
+    private func onQueueSynchronously<T>(_ operation: @escaping (OpaquePointer) throws -> T) throws -> T {
         let perform = { [self] () throws -> T in
             guard let native else {
                 throw NativeCayboardInputEngineError.commandFailed("Engine was destroyed")
