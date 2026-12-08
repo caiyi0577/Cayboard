@@ -25,6 +25,7 @@ apply(from = "build-logic/tasks-input-manifest.gradle.kts")
 // 加载签名配置
 val keystorePropertiesFile = rootProject.file("app/keystore.properties")
 val keystoreProperties = Properties()
+val releaseArm64Only = providers.gradleProperty("releaseArm64Only").orNull == "true"
 if (keystorePropertiesFile.exists()) {
     keystoreProperties.load(keystorePropertiesFile.inputStream())
 }
@@ -68,8 +69,10 @@ android {
             "com.cayboard.ui.UiRenderingTestRunner" else "androidx.test.runner.AndroidJUnitRunner"
 
         // NDK 配置
-        ndk {
-            abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
+        if (!releaseArm64Only) {
+            ndk {
+                abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
+            }
         }
 
         // 构建信息
@@ -209,8 +212,6 @@ android {
         abortOnError = false
         checkDependencies = true
     }
-
-    val releaseArm64Only = providers.gradleProperty("releaseArm64Only").orNull == "true"
 
     // 分架构打包
     splits {
