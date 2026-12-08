@@ -59,8 +59,8 @@ android {
         // 按发布批次定号：兼容修复升 PATCH，兼容功能升 MINOR 并归零 PATCH。
         // 不兼容变更升 MAJOR；日常编辑不逐次升号。完整规则见 docs/packaging.md。
         // versionCode 是独立递增的交付序号；同批普通版与内置版共用。
-        versionCode = 20261520
-        versionName = "2.1.20"
+        versionCode = 20261521
+        versionName = "2.1.21"
 
 
         // Isolated Compose rendering on a local x86 emulator; ordinary device tests keep the full app.
@@ -210,13 +210,19 @@ android {
         checkDependencies = true
     }
 
+    val releaseArm64Only = providers.gradleProperty("releaseArm64Only").orNull == "true"
+
     // 分架构打包
     splits {
         abi {
             isEnable = true
             reset()
-            include("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
-            isUniversalApk = true
+            if (releaseArm64Only) {
+                include("arm64-v8a")
+            } else {
+                include("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
+            }
+            isUniversalApk = !releaseArm64Only
         }
     }
 }
@@ -282,6 +288,7 @@ dependencies {
     // OkHttp for WebSocket and model download
     // Apache Commons Compress for tar.bz2 extraction
     implementation("org.apache.commons:commons-compress:1.28.0")
+    implementation("com.squareup.okhttp3:okhttp:5.4.0")
 
     // Kaml for YAML parsing
     implementation(libs.kaml)

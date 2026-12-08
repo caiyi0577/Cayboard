@@ -17,6 +17,7 @@ endif()
 # 使用 file(GLOB CONFIGURE_DEPENDS) 替代 aux_source_directory，
 # 让 CMake 在源文件新增/删除时自动重新配置。
 file(GLOB RIME_T9_SRC CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/*.cc)
+list(FILTER RIME_T9_SRC EXCLUDE REGEX "t9_sentence_scorer_stub\\.cc$")
 
 # rime-t9-objs：完整插件构建（需要 RIME 引擎头文件）
 # 作为 librime plugin 子项目构建时编译；独立测试构建时跳过（无 RIME 头文件）

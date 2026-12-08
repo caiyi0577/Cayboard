@@ -2,8 +2,15 @@ import java.security.MessageDigest
 
 // CPU engine from llama.cpp PR22836, pinned commit 1e411d8f5a1e23525fa3265dfb4bd76265465397.
 // Reproduce with tools/hymt_translate and the local Windows/NDK build recipe in the development report.
-val hymtLibraryHash = "7f8b23fc4a0f25d9ab9fbea70fed3ebff04fd5dfb5f6b956883fe826076f8b8e"
+val hymtLibraryHash = providers.gradleProperty("cayboard.hymtLibrarySha256")
+    .getOrElse("7f8b23fc4a0f25d9ab9fbea70fed3ebff04fd5dfb5f6b956883fe826076f8b8e")
 val hymtModelHash = "cc497fe8f033b52b3b8b00a7669e9661435432f9d4cd43f7ed24400c01507a93"
+val hymtModelFile = providers.gradleProperty("cayboard.hymtModelFile")
+    .map { File(it) }
+    .getOrElse(rootProject.file(".codex-artifacts/hymt/Hy-MT2-1.8B-1.25Bit.gguf"))
+val hymtLibFile = providers.gradleProperty("cayboard.hymtLibraryFile")
+    .map { File(it) }
+    .getOrElse(rootProject.file(".codex-artifacts/hymt/libs/arm64-v8a/libcyhymt.so"))
 fun hymtDigest(file: File): String {
     val hash = MessageDigest.getInstance("SHA-256")
     file.inputStream().use { input ->
@@ -12,10 +19,6 @@ fun hymtDigest(file: File): String {
     }
     return hash.digest().joinToString("") {"%02x".format(it)}
 }
-val hymtModelFile = providers.gradleProperty("cayboard.hymtModelFile")
-    .orElse(providers.gradleProperty("cayboard.hymtModelFile"))
-    .map { File(it) }.getOrElse(rootProject.file(".codex-artifacts/hymt/Hy-MT2-1.8B-1.25Bit.gguf"))
-val hymtLibFile = rootProject.file(".codex-artifacts/hymt/libs/arm64-v8a/libcyhymt.so")
 val prepareHymtAssets by tasks.registering {
     val destination=layout.buildDirectory.dir("generated/hymt-assets/builtin-translation")
     inputs.file(hymtModelFile);inputs.property("hash",hymtModelHash)
