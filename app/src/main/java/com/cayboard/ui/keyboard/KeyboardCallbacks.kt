@@ -3,6 +3,7 @@ package com.cayboard.ui.keyboard
 import com.cayboard.keyboard.GestureAction
 import com.cayboard.engine.EngineComposition
 import com.cayboard.engine.EngineProcessResult
+import com.cayboard.engine.T9SelectionResult
 import com.cayboard.viewmodel.SchemaSwitchUiState
 
 data class KeyboardCallbacks(
@@ -133,12 +134,12 @@ data class KeyboardCallbacks(
     val onT9RightCommitUndone: ((Int) -> Unit)? = null,
     /**
      * 右侧候选词即将被引擎选中前同步通知 T9 控制器。
-     * 返回 true 表示控制器判断输入序列已被该候选词完整消费。
+     * 返回选词是否完整消费输入，以及分段选词后余下的原始编码。
      * @param pinyin 引擎候选词注释
      * @param text 候选词文本（可空），用于 C++ (comment, text) 双条件精确定位
      * @param textLength 候选词文字长度（汉字数），0 表示未知
      */
-    var onT9RightCandidateWillBeSelected: (suspend (String?, String?, Int, Long) -> Boolean?)? = null,
+    var onT9RightCandidateWillBeSelected: (suspend (String?, String?, Int, Long) -> T9SelectionResult?)? = null,
     /**
      * T9 键盘切换离开（至数字/英文键盘）时调用。
      * 服务层负责提交首位候选词并清理 T9 状态。

@@ -15,6 +15,17 @@ import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.asContextElement
 
+data class T9SelectionResult(val fullyConsumed: Boolean, val remainingInput: String) {
+    companion object {
+        internal fun fromEngine(fullyConsumed: Boolean, bufferedInput: String, flushedInput: String): T9SelectionResult {
+            // Digit selection updates the T9 buffer before the decoder is refreshed.
+            // Letter-only input has no digit buffer and updates the decoder directly.
+            val remainingInput = if (fullyConsumed) "" else bufferedInput.ifEmpty { flushedInput }
+            return T9SelectionResult(fullyConsumed, remainingInput)
+        }
+    }
+}
+
 /**
  * 九键拼音输入控制器（薄包装）。
  *
@@ -475,7 +486,7 @@ class T9InputController(
         candidateText: String? = null,
         candidateTextLength: Int = 0,
         revision: Long,
-    ): Boolean? = commands.execute {
+    ): T9SelectionResult? = commands.execute {
         val admission = inputAdmissionTicket() ?: return@execute null
         val epoch = inputEpoch.get()
         if (!accepts(admission, epoch)) return@execute null
@@ -575,14 +586,14 @@ class T9InputController(
      * 用于 emoji/符号等无拼音注释的候选词，引擎已匹配输入序列到候选词，
      * T9 控制器无需做音节级消费计算。
      */
-    suspend fun onRightCandidateSelectedByDirectCommit(revision: Long): Boolean? = commands.execute("t9-select") {
+    suspend fun onRightCandidateSelectedByDirectCommit(revision: Long): T9SelectionResult? = commands.execute("t9-select") {
         val admission = inputAdmissionTicket() ?: return@execute null
         val epoch = inputEpoch.get()
         kotlinx.coroutines.withContext(Dispatchers.Main) {
             if (!accepts(admission, epoch) || !inputEngine.isCandidateRevisionCurrent(revision)) null
             // Delivery owns cleanup. Clearing here would lose codes/text before the
             // editor has accepted a direct (comment-free) candidate.
-            else true
+            else T9SelectionResult(fullyConsumed = true, remainingInput = "")
         }
     }
 

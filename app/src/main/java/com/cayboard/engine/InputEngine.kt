@@ -1465,7 +1465,7 @@ class InputEngine {
     }
 
     @androidx.annotation.WorkerThread
-    internal fun selectQueuedT9Candidate(pinyin: String, text: String?, length: Int, revision: Long): Pair<Boolean, EngineProcessResult>? = locked {
+    internal fun selectQueuedT9Candidate(pinyin: String, text: String?, length: Int, revision: Long): Pair<T9SelectionResult, EngineProcessResult>? = locked {
         if (!isCandidateRevisionCurrent(revision) || !isInitialized || !nativeHasSession() || nativeIsMaintaining()) return@locked null
         candidateRevision.incrementAndGet()
         // A partial choice becomes history for the remaining digits (ignored after a full commit).
@@ -1474,15 +1474,18 @@ class InputEngine {
         val caretKeys = nativePinyinEditSnapshot().getOrNull(1)?.toIntOrNull()
             ?.takeIf { it < before.length }?.let { codeKeysBefore(before, it) }
         val full = nativeT9SelectCandidate(pinyin, text, length)
+        val bufferedInput = nativeT9GetRemainingDigits().orEmpty()
+        nativeT9FlushInput()
+        val result = nativeGetProcessResult(true)
+        val selection = T9SelectionResult.fromEngine(full, bufferedInput, result.inputText)
         // A caret inside the code still bounds what is left of it, as in full pinyin.
-        val remaining = nativeT9GetRemainingDigits().orEmpty()
+        val remaining = selection.remainingInput
         val consumed = codeKeysBefore(before, before.length) - codeKeysBefore(remaining, remaining.length)
         t9CaretKeysAfterChoice = if (full || caretKeys == null) -1 else caretKeys - consumed
         // The keys left keep the reading the user saw, not a fresh decode of them alone.
         t9ReadingAfterChoice = t9CaretReading?.takeIf { t9CaretKeysAfterChoice > 0 && it.first == before }
             ?.let { dropReadingKeys(it.second, consumed) }.orEmpty()
-        nativeT9FlushInput()
-        full to withDisplayPreedit(nativeGetProcessResult(true))
+        selection to withDisplayPreedit(result)
     }
 
     /** Persist one complete T9 choice in the existing durable digit user dictionary. */

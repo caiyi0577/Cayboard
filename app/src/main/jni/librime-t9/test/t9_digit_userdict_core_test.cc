@@ -168,6 +168,24 @@ TEST(T9DigitUserDictCoreTest, Lookup_EmptyForUnmatchedKey) {
   EXPECT_EQ(entries[0].text, "几户表");
 }
 
+TEST(T9DigitUserDictCoreTest, FourAndFiveCharacterChoicesSurviveStorage) {
+  T9DigitUserDictCore core;
+  T9DigitUserDictCore reloaded;
+  const auto po = core.Memorize("843776824", "替尔泊肽", "ti er po tai");
+  const auto bo = core.Memorize("843726824", "替尔泊肽", "ti er bo tai");
+  const auto five = core.Memorize("9464766428248524", "形容不出来", "xing rong bu chu lai");
+  ASSERT_EQ(po.size(), 1u);
+  ASSERT_EQ(bo.size(), 1u);
+  ASSERT_EQ(five.size(), 1u);
+  reloaded.InsertFromStorage(po[0].key, po[0].value);
+  reloaded.InsertFromStorage(bo[0].key, bo[0].value);
+  reloaded.InsertFromStorage(five[0].key, five[0].value);
+
+  EXPECT_EQ(LookupTexts(&reloaded, "843776824"), std::vector<std::string>{"替尔泊肽"});
+  EXPECT_EQ(LookupTexts(&reloaded, "843726824"), std::vector<std::string>{"替尔泊肽"});
+  EXPECT_EQ(LookupTexts(&reloaded, "9464766428248524"), std::vector<std::string>{"形容不出来"});
+}
+
 TEST(T9DigitUserDictCoreTest, Memorize_Repeat_UpdatesCommitsAndDee) {
   T9DigitUserDictCore core;
   core.Memorize("54482", "几户表", "ji hu biao");

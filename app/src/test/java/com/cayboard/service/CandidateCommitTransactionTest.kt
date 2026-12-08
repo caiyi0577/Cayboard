@@ -1,5 +1,6 @@
 package com.cayboard.service
 
+import com.cayboard.engine.canonicalT9Input
 import kotlinx.coroutines.*
 import org.junit.Assert.*
 import org.junit.Test
@@ -7,7 +8,10 @@ import org.junit.Test
 class CandidateCommitTransactionTest {
     @Test fun rejectionRetainsTextAndRetryRunsAcceptedEffectsExactlyOnce() = runBlocking {
         val owner = InputCommandOwner(1, 1) {}
-        val selected = PendingCandidateCommit(owner, "重复重复", true)
+        val reading = "chong fu chong fu"
+        val choice = checkNotNull(completeT9Choice("t9_pinyin", canonicalT9Input(reading), "重复重复",
+            reading, emptyList()))
+        val selected = PendingCandidateCommit(owner, "重复重复", true, learnedChoice = choice)
         var retained: PendingCandidateCommit? = null
         var submitted = 0
         var learned = 0
@@ -17,7 +21,7 @@ class CandidateCommitTransactionTest {
                 selected.deliver(
                     submit = { assertEquals("重复重复", it); submitted++; result },
                     rejected = { retained = it },
-                    accepted = { learned++; cleared++; retained = null },
+                    accepted = { assertEquals(choice, it.learnedChoice); learned++; cleared++; retained = null },
                 )
                 if (!result.accepted) {
                     assertSame(selected, retained)

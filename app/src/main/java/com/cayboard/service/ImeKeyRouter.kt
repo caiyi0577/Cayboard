@@ -5,6 +5,7 @@ import android.view.KeyEvent
 import com.cayboard.association.AssociationManager
 import com.cayboard.keyboard.OverlayRoute
 import com.cayboard.engine.EngineCandidate
+import com.cayboard.engine.LearnedCandidateChoice
 import com.cayboard.engine.resolveEngineCandidateIndex
 import com.cayboard.settings.SettingsPreferences
 import com.cayboard.ui.keyboard.KeyboardLayoutState
@@ -2544,20 +2545,23 @@ internal class ImeKeyRouter(private val service: CayboardInputMethodService) {
         // CandidateState stores the selected display script. The native T9 selector
         // still indexes the original simplified candidate, so map it back before
         // matching/learning when Traditional output is enabled.
-        val selectedEngineCandidate = if (isT9 && service.traditionalChineseOutput() && selectedCandidate != null)
+        val traditionalT9 = isT9 && service.traditionalChineseOutput()
+        val selectedEngineCandidate = if (traditionalT9 && selectedCandidate != null)
             service.inputEngine.toSimplified(selectedCandidate) else selectedCandidate
 
         val comment = expandedCandidate?.comment ?: snapshot.candidateComments.getOrNull(index)
         val candidatePinyin = comment.takeIf { isT9 }
         // Capture the raw code with the candidate revision before selection consumes it.
-        val sourceComposition = if (!state.isAsciiMode && service.t9PartialSegments.isEmpty() &&
-            selectedEngineCandidate != null && service.canPersonalizeCandidates()
+        val sourceComposition = if (!state.isAsciiMode && selectedEngineCandidate != null &&
+            service.canPersonalizeCandidates()
         ) {
             service.inputEngine.readQueuedComposition()?.takeIf {
                 it.engineRevision == snapshot.engineRevision && it.input.isNotEmpty()
             }
         } else null
-        val previous = sourceComposition?.takeIf { expandedCandidate == null && !snapshot.hasPrevPage }?.let {
+        val previous = sourceComposition?.takeIf {
+            expandedCandidate == null && !snapshot.hasPrevPage && service.t9PartialSegments.isEmpty()
+        }?.let {
             service.candidateChoiceMemory.previous(state.currentSchemaId, it.input)
         }
         val enginePosition = if (previous != null) sourceComposition?.candidates?.indexOfFirst {
@@ -2568,16 +2572,12 @@ internal class ImeKeyRouter(private val service: CayboardInputMethodService) {
             previous?.comment == comment.orEmpty()
 
         // 在引擎真正选词/提交之前，先同步通知 T9 控制器消费数字。
-        // 控制器返回 true 表示输入序列已被该候选词完整消费，服务层应视为 full commit。
+        // 控制器给出完整消费状态和剩余编码，部分选词只保留本段实际消费的输入。
         // 传入候选文本用于 C++ (comment, text) 双条件精确定位（注释歧义防错码）。
         val candidateTextLength = selectedEngineCandidate?.length ?: 0
-        val fullyConsumed = if (recalledChoice) {
-            true
-        } else if (isT9) {
+        val t9Selection = if (isT9 && !recalledChoice) {
             service.keyboardCallbacks?.onT9RightCandidateWillBeSelected?.invoke(candidatePinyin, selectedEngineCandidate, candidateTextLength, snapshot.engineRevision) ?: return
-        } else {
-            false
-        }
+        } else null
 
         // T9：跳过 service.inputEngine.selectCandidate，消费已由 T9 处理器（t9_processor）
         // 独立完成。selectCandidate 会遗留 [confirmed, phony] 残留 composition 状态，
@@ -2587,7 +2587,9 @@ internal class ImeKeyRouter(private val service: CayboardInputMethodService) {
         val selection = if (isT9 || recalledChoice) {
             null
         } else {
-            val engineIndex = if (enginePosition != null) {
+            val engineIndex = if (expandedCandidate != null) {
+                index
+            } else if (enginePosition != null) {
                 enginePosition.takeIf { it >= 0 } ?: return
             } else if (pendingAction != null && pendingAction.engineIndex >= 0) {
                 // 变换映射记录的引擎候选索引（比按显示文本回查更准）
@@ -2597,16 +2599,16 @@ internal class ImeKeyRouter(private val service: CayboardInputMethodService) {
             } else {
                 index
             }
-            service.inputEngine.selectCandidateAtRevision(engineIndex, snapshot.engineRevision) ?: return
+            service.inputEngine.selectCandidateAtRevision(engineIndex, snapshot.engineRevision, global = expandedCandidate != null) ?: return
         }
 
         // T9：跳过 service.inputEngine.commit()，用用户点选的 selectedCandidate 作为权威上屏文本。
         val committedText = selection?.committedText.orEmpty()
-        // T9 模式下 fullyConsumed 是判断 full/partial commit 的唯一权威：
+        // T9 模式下由控制器确认完整消费，或由同编码下的记忆首选完整上屏。
         // 当控制器明确 partial commit 时，即使引擎 commit() 返回非空文本
         // （引擎内部做了 partial commit），也不应走 full commit 路径。
         val isFullCommit = if (isT9) {
-            fullyConsumed && selectedCandidate != null
+            (recalledChoice || t9Selection?.fullyConsumed == true) && selectedCandidate != null
         } else {
             recalledChoice || committedText.isNotEmpty()
         }
@@ -2615,7 +2617,7 @@ internal class ImeKeyRouter(private val service: CayboardInputMethodService) {
             // 非 T9 仍用引擎返回的 committedText（可能含简繁转换等处理）。
             // T9 consumes candidates in its native controller, bypassing the engine's
             // simplifier, so convert at the final commit boundary.
-            val outputText: (String) -> String = if (isT9 && service.traditionalChineseOutput())
+            val outputText: (String) -> String = if (traditionalT9)
                 service.inputEngine::toTraditional else { text -> text }
             val textToMerge = if (isT9 && selectedCandidate != null) {
                 outputText(selectedCandidate)
@@ -2641,12 +2643,20 @@ internal class ImeKeyRouter(private val service: CayboardInputMethodService) {
             }
             // 英文单词方案开着「选词后自动加空格」：点候选或按空格上屏的词后面跟一个空格，接着的键按 [EnglishAutoSpace] 处理（#311）。
             val autoSpace = !isT9 && wordsAutoSpaceAfter(fullCommitText)
-            val learnedChoice = if (sourceComposition != null && selectedEngineCandidate != null &&
-                (isT9 || fullCommitText == selectedCandidate)
-            ) {
-                com.cayboard.engine.LearnedCandidateChoice(state.currentSchemaId, sourceComposition.input,
-                    EngineCandidate(selectedEngineCandidate, comment.orEmpty()), isT9)
-            } else null
+            val learnedChoice = sourceComposition?.let { source ->
+                if (isT9) {
+                    val learningText = when {
+                        partialTexts.isEmpty() -> selectedEngineCandidate.orEmpty()
+                        traditionalT9 -> service.inputEngine.toSimplified(fullCommitText)
+                        else -> fullCommitText
+                    }
+                    completeT9Choice(state.currentSchemaId, source.input, learningText, comment.orEmpty(),
+                        service.t9PartialSegments)
+                } else if (fullCommitText == selectedCandidate) {
+                    LearnedCandidateChoice(state.currentSchemaId, source.input,
+                        EngineCandidate(fullCommitText, comment.orEmpty()), isT9 = false)
+                } else null
+            }
             val delivered = deliverCandidateCommit(PendingCandidateCommit(
                 InputCommandOwner.requireOwner(), if (autoSpace) "$fullCommitText " else fullCommitText, isT9,
                 learnedChoice = learnedChoice,
@@ -2657,7 +2667,10 @@ internal class ImeKeyRouter(private val service: CayboardInputMethodService) {
                 if (isT9) {
                     // partial commit：累积候选文本与拼音，供合并显示与 full commit 调频拼接。
                     if (selectedCandidate != null) {
-                        service.t9PartialSegments.add(T9PartialSegment(selectedCandidate, candidatePinyin ?: ""))
+                        val consumedInput = sourceComposition?.let {
+                            consumedT9Prefix(it.input, t9Selection?.remainingInput.orEmpty())
+                        }
+                        service.t9PartialSegments.add(T9PartialSegment(selectedCandidate, candidatePinyin.orEmpty(), consumedInput))
                     }
                     // 保留状态字段，供 UI 层感知右侧选词事件
                     service.uiState.value = service.uiState.value.copy(
@@ -3012,33 +3025,9 @@ internal class ImeKeyRouter(private val service: CayboardInputMethodService) {
     }
 
     private suspend fun selectCandidateGlobalAsync(globalIndex: Int, snapshot: CandidateState) {
-        if (usesDirectFieldInput) return
-            val expandedCandidate = snapshot.expandedCandidates.getOrNull(globalIndex) ?: return
-            if (!snapshot.stillOffers(service.candidateState.value, globalIndex, expandedCandidate)) return
-            if (service.japaneseInputController.commit(globalIndex)) return
-            if (!service.inputEngine.isCandidateRevisionCurrent(snapshot.engineRevision)) return
-            // T9 方案的选词消费由 t9_processor 独立完成，直接调引擎 select 会
-            // 遗留 [confirmed, phony] 残留组合态（见 selectCandidateAsync 注释），
-            // 降级走候选栏同款路径；取词/注释必须用展开页同一份全量候选——
-            // 全局索引与引擎当前页列表错位时会取错词/丢字
-            if (isT9Schema(service.uiState.value.currentSchemaId)) {
-                selectCandidateAsync(globalIndex, expandedCandidate, snapshot)
-                return
-            }
-            val selection = service.inputEngine.selectCandidateAtRevision(globalIndex, snapshot.engineRevision, global = true) ?: return
-            val committedText = selection.committedText
-            if (committedText.isNotEmpty()) {
-                val autoSpace = wordsAutoSpaceAfter(committedText)
-                val delivered = deliverCandidateCommit(PendingCandidateCommit(
-                    InputCommandOwner.requireOwner(), if (autoSpace) "$committedText " else committedText, false
-                ))
-                if (autoSpace && delivered.accepted) englishAutoSpace.arm(committedText)
-            } else {
-                // 引擎未产生 commit（选中后继续组句的多段场景）：刷新组合态
-                withEditor {
-                    service.updateUI()
-                }
-            }
+        val expandedCandidate = snapshot.expandedCandidates.getOrNull(globalIndex) ?: return
+        if (!snapshot.stillOffers(service.candidateState.value, globalIndex, expandedCandidate)) return
+        selectCandidateAsync(globalIndex, expandedCandidate, snapshot)
     }
 
 }
