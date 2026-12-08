@@ -67,15 +67,18 @@ fun BackupSettingsContent(onBack: () -> Unit) {
         }, colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface)) }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).padding(16.dp).settingsVerticalScroll(),
             verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            SettingsSection(title = "坚果云 WebDAV") {
+            SettingsSection(title = "WebDAV 云备份") {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Icon(lucideIcon(LucideSettingIcons.CLOUD), null, tint = MaterialTheme.colorScheme.primary)
-                    Text("备份 Cayboard 的全部用户数据：设置、词库、模型、布局、剪贴板和应用文件。备份包直接上传坚果云，不在本机保留本地备份文件。")
-                    OutlinedTextField(url, { url = it }, Modifier.fillMaxWidth(), label = { Text("坚果云 WebDAV 目录") }, singleLine = true)
-                    OutlinedTextField(username, { username = it }, Modifier.fillMaxWidth(), label = { Text("坚果云注册邮箱") }, singleLine = true)
-                    OutlinedTextField(password, { password = it }, Modifier.fillMaxWidth(), label = { Text("第三方应用密码") }, singleLine = true,
+                    Text("备份设置、学习词库、布局、剪贴板和导入的模型。可从安装包重建的文件会在还原后重新准备。")
+                    OutlinedTextField(url, { url = it }, Modifier.fillMaxWidth(), enabled = !loggedIn && !busy,
+                        label = { Text("WebDAV 目录") }, singleLine = true)
+                    OutlinedTextField(username, { username = it }, Modifier.fillMaxWidth(), enabled = !loggedIn && !busy,
+                        label = { Text("WebDAV 账号") }, singleLine = true)
+                    OutlinedTextField(password, { password = it }, Modifier.fillMaxWidth(), enabled = !loggedIn && !busy,
+                        label = { Text("WebDAV 应用密码") }, singleLine = true,
                         visualTransformation = PasswordVisualTransformation())
-                    Text("默认地址：${CloudBackupManager.DEFAULT_URL}。先在坚果云【第三方应用管理】中生成应用密码；备份目录建议使用英文，例如在地址后填写 Cayboard/。不要填写网页登录密码。",
+                    Text("填写云盘提供的 HTTPS WebDAV 地址和应用密码。使用坚果云默认地址时，备份放在 Cayboard 文件夹。更换云盘请先退出登录。",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (!loggedIn) {
                         Button(onClick = {
@@ -89,8 +92,8 @@ fun BackupSettingsContent(onBack: () -> Unit) {
                         }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { SmallBusyContent(busy, "登录并验证") }
                     } else {
                         Text("已登录：$username", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
-                        Button(onClick = { run { CloudBackupManager.backup(context, url, username, password) } }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { SmallBusyContent(busy, "备份全部数据到坚果云") }
-                        Button(onClick = { run { CloudBackupManager.restore(context, url, username, password) } }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("从坚果云还原全部数据") }
+                        Button(onClick = { run { CloudBackupManager.backup(context, url, username, password) } }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { SmallBusyContent(busy, "备份到云端") }
+                        Button(onClick = { run { CloudBackupManager.restore(context, url, username, password) } }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("从云端还原") }
                         Button(onClick = { CloudBackupPreferences.clear(context); username = ""; password = ""; loggedIn = false; message = "已退出登录" }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("退出登录") }
                     }
                     message?.let { Text(it, style = MaterialTheme.typography.bodySmall) }

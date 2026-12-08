@@ -5,8 +5,11 @@ import android.util.Base64
 import com.cayboard.BuildConfig
 import java.io.File
 import java.security.KeyStore
-import java.net.HttpURLConnection
-import java.net.URL
+import java.nio.file.Files
+import java.security.MessageDigest
+import com.cayboard.speech.SpeechModelCatalog
+import com.cayboard.translate.BundledTranslationModel
+import org.json.JSONArray
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.spec.GCMParameterSpec
@@ -18,41 +21,35 @@ import java.util.zip.ZipOutputStream
 /** Full application-data backup stored directly on a WebDAV service such as Nutstore. */
 object CloudBackupManager {
     const val DEFAULT_URL = "https://dav.jianguoyun.com/dav/"
-    private const val MAX_BACKUP_BYTES = 4L * 1024 * 1024 * 1024
-    private const val BACKUP_FILE = "Cayboard-full-backup.zip"
-    private const val MANIFEST_FILE = "Cayboard-full-backup.manifest"
-    private const val PART_BYTES = 400L * 1024 * 1024
     private const val KEY_ALIAS = "cayboard-cloud-backup"
 
     fun verifyCredentials(baseUrl: String, username: String, password: String): Result<Unit> = runCatching {
-        require(baseUrl.startsWith("https://", ignoreCase = true)) { "坚果云地址必须使用 HTTPS" }
-        require(username.isNotBlank() && password.isNotBlank()) { "请输入坚果云注册邮箱和第三方应用密码" }
-        // OPTIONS is a standard WebDAV capability request supported by Android's
-        // HttpURLConnection and avoids unsupported PROPFIND/MKCOL methods.
-        val first = webDavStatus(baseUrl, username, password, "OPTIONS")
-        check(first in 200..399 || first == 405) {
-            if (first == 404) "坚果云目录不存在，请先在坚果云网页端创建英文目录" else "坚果云目录验证失败：HTTP $first"
-        }
+        transfer(username, password).verifyCredentials(baseUrl)
     }
 
     fun backup(context: Context, baseUrl: String, username: String, password: String): Result<Long> = runCatching {
-        require(username.isNotBlank() && password.isNotBlank()) { "请输入坚果云账号和应用密码" }
-        val temp = File(context.cacheDir, "cayboard-backup-${System.currentTimeMillis()}.zip")
+        val transfer = transfer(username, password)
+        val folder = transfer.prepareUpload(baseUrl)
+        val temp = File.createTempFile("cayboard-backup-", ".zip", context.cacheDir)
         try {
             writeArchive(context, temp)
-            uploadParts(baseUrl, username, password, temp)
+            transfer.upload(folder, temp)
             temp.length()
         } finally { temp.delete() }
     }
 
     fun restore(context: Context, baseUrl: String, username: String, password: String): Result<Long> = runCatching {
-        require(username.isNotBlank() && password.isNotBlank()) { "请输入坚果云账号和应用密码" }
-        val temp = File(context.cacheDir, "cayboard-restore-${System.currentTimeMillis()}.zip")
+        val temp = File.createTempFile("cayboard-restore-", ".zip", context.cacheDir)
         try {
-            downloadParts(baseUrl, username, password, temp)
+            transfer(username, password).download(baseUrl, temp)
             restoreArchive(context, temp)
             temp.length()
         } finally { temp.delete() }
+    }
+
+    private fun transfer(username: String, password: String): CloudBackupTransfer {
+        require(username.isNotBlank() && password.isNotBlank()) { "请输入坚果云注册邮箱和第三方应用密码" }
+        return CloudBackupTransfer(username.trim(), password)
     }
 
     private fun writeArchive(context: Context, target: File) {
@@ -60,24 +57,59 @@ object CloudBackupManager {
             val manifest = "Cayboard\nformat=full-1\nversion=${BuildConfig.VERSION_NAME}\ncreatedAt=${System.currentTimeMillis()}\n"
             zip.putNextEntry(ZipEntry("_cayboard_backup/manifest.txt")); zip.write(manifest.toByteArray()); zip.closeEntry()
             val dataRoot = context.dataDir
+            val resources = reproducibleAssets(context)
             dataRoot.listFiles().orEmpty().filterNot { it.name in setOf("cache", "code_cache", "shared_prefs") }.forEach { root ->
-                addTree(zip, root, dataRoot, "data")
+                addTree(zip, root, dataRoot, resources)
             }
             val prefs = File(dataRoot, "shared_prefs")
-            prefs.listFiles().orEmpty().filterNot { it.name == "cloud_backup.xml" }.forEach { addTree(zip, it, dataRoot, "data") }
+            prefs.listFiles().orEmpty().filterNot { it.name == "cloud_backup.xml" }.forEach { addTree(zip, it, dataRoot, resources) }
         }
     }
 
-    private fun addTree(zip: ZipOutputStream, file: File, root: File, prefix: String) {
+    private fun reproducibleAssets(context: Context): Map<String, Pair<Long, String>> = buildMap {
+        context.assets.open("cayboard-bundled-manifest.tsv").bufferedReader().useLines { lines ->
+            lines.forEach { line ->
+                val columns = line.split('\t')
+                if (columns.size == 4) {
+                    columns[1].toLongOrNull()?.let { put("files/cayboard_input/${columns[3]}", it to columns[0]) }
+                }
+            }
+        }
+        val speech = JSONArray(context.assets.open("builtin-speech/manifest.json").bufferedReader().use { it.readText() })
+        for (index in 0 until speech.length()) {
+            val model = speech.getJSONObject(index)
+            put("files/models/${SpeechModelCatalog.XASR}/${model.getString("name")}",
+                model.getLong("bytes") to model.getString("sha256"))
+        }
+        val translation = BundledTranslationModel.file(context).relativeTo(context.dataDir).invariantSeparatorsPath
+        put(translation, BundledTranslationModel.SIZE to BundledTranslationModel.SHA256)
+    }
+
+    private fun addTree(zip: ZipOutputStream, file: File, root: File, assets: Map<String, Pair<Long, String>>) {
+        val relative = file.relativeTo(root).invariantSeparatorsPath
+        if (relative == "files/cayboard_input/build") return
         if (file.isDirectory) {
-            file.listFiles().orEmpty().forEach { addTree(zip, it, root, prefix) }
+            file.listFiles().orEmpty().forEach { addTree(zip, it, root, assets) }
             return
         }
-        val relative = file.relativeTo(root).path.replace('\\', '/')
-        if (relative.isBlank() || relative.startsWith("../")) return
-        zip.putNextEntry(ZipEntry("$prefix/$relative"))
-            file.inputStream().buffered().use { it.copyTo(zip) }
+        if (assets[relative]?.let { (size, sha) -> matchesBundledAsset(file, size, sha) } == true) return
+        zip.putNextEntry(ZipEntry("data/$relative"))
+        file.inputStream().buffered().use { it.copyTo(zip) }
         zip.closeEntry()
+    }
+
+    internal fun matchesBundledAsset(file: File, size: Long, sha256: String): Boolean {
+        if (file.length() != size) return false
+        val hash = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buffer = ByteArray(128 * 1024)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                hash.update(buffer, 0, count)
+            }
+        }
+        return hash.digest().joinToString("") { "%02x".format(it) }.equals(sha256, ignoreCase = true)
     }
 
     private fun restoreArchive(context: Context, archive: File) {
@@ -101,109 +133,43 @@ object CloudBackupManager {
             }
             check(manifest) { "不是 Cayboard 全量备份" }
             val dataRoot = context.dataDir
-            stage.listFiles().orEmpty().filterNot { it.name in setOf("cache", "code_cache") }.forEach { source ->
-                val target = File(dataRoot, source.name)
-                target.deleteRecursively()
-                source.copyRecursively(target, overwrite = true)
+            val credentials = File(dataRoot, "shared_prefs/cloud_backup.xml")
+            if (credentials.isFile) {
+                credentials.copyTo(File(stage, "shared_prefs/cloud_backup.xml"), overwrite = true)
             }
+            replaceBackupFiles(dataRoot, stage, context.cacheDir)
         } finally { stage.deleteRecursively() }
     }
 
-    /** The field is a WebDAV directory URL; Nutstore's official endpoint is /dav/. */
-    private fun endpoint(base: String): String = base.trimEnd('/') + "/" + BACKUP_FILE
-
-    private fun uploadParts(base: String, user: String, password: String, file: File) {
-        val count = ((file.length() + PART_BYTES - 1) / PART_BYTES).coerceAtLeast(1).toInt()
-        File(file.parentFile, "${file.name}.manifest").writeText("$count\n${file.length()}\n")
-        File(file.parentFile, "${file.name}.manifest").also { webDavPut(base, user, password, MANIFEST_FILE, it) }.delete()
-        file.inputStream().use { input ->
-            val buffer = ByteArray(1024 * 1024)
-            for (index in 1..count) {
-                val part = File(file.parentFile, "${file.name}.$index")
-                part.outputStream().use { output ->
-                    var left = PART_BYTES
-                    while (left > 0) {
-                        val read = input.read(buffer, 0, minOf(buffer.size.toLong(), left).toInt())
-                        if (read < 0) break
-                        output.write(buffer, 0, read); left -= read
-                    }
+    private fun replaceBackupFiles(dataRoot: File, stage: File, cache: File) {
+        val rollback = Files.createTempDirectory(cache.toPath(), "cayboard-restore-rollback-").toFile()
+        val replaced = mutableListOf<File>()
+        var rollbackFailed = false
+        try {
+            stage.listFiles().orEmpty().filterNot { it.name in setOf("cache", "code_cache") }.forEach { source ->
+                val target = File(dataRoot, source.name)
+                if (target.exists()) Files.move(target.toPath(), File(rollback, source.name).toPath())
+                replaced += target
+                Files.move(source.toPath(), target.toPath())
+            }
+        } catch (error: Exception) {
+            for (target in replaced.asReversed()) {
+                try {
+                    val replacement = File(stage, target.name)
+                    if (target.exists()) Files.move(target.toPath(), replacement.toPath())
+                    val previous = File(rollback, target.name)
+                    if (previous.exists()) Files.move(previous.toPath(), target.toPath())
+                } catch (rollbackError: Exception) {
+                    rollbackFailed = true
+                    error.addSuppressed(rollbackError)
                 }
-                webDavPut(base, user, password, partName(index, count), part)
-                part.delete()
             }
+            throw error
+        } finally {
+            // Preserve recovery files if the rollback could not put them back.
+            if (!rollbackFailed) rollback.deleteRecursively()
         }
     }
-
-    private fun downloadParts(base: String, user: String, password: String, target: File) {
-        val manifest = File(target.parentFile, "${target.name}.manifest")
-        webDavGet(base, user, password, MANIFEST_FILE, manifest)
-        val lines = manifest.readLines()
-        val count = lines.firstOrNull()?.toIntOrNull() ?: error("坚果云备份清单损坏")
-        val expected = lines.getOrNull(1)?.toLongOrNull() ?: error("坚果云备份清单损坏")
-        target.outputStream().use { output ->
-            for (index in 1..count) {
-                val part = File(target.parentFile, "${target.name}.$index")
-                webDavGet(base, user, password, partName(index, count), part)
-                part.inputStream().use { it.copyTo(output) }
-                part.delete()
-            }
-        }
-        manifest.delete()
-        check(target.length() == expected) { "坚果云备份分片不完整" }
-    }
-
-    private fun partName(index: Int, count: Int): String =
-        "Cayboard-full-backup.zip.part-%03d-of-%03d".format(index, count)
-
-    private fun webDavPut(base: String, user: String, password: String, name: String, file: File) {
-        ensureDirectory(base, user, password)
-        val connection = (URL(base.trimEnd('/') + "/" + name).openConnection() as HttpURLConnection).apply {
-            requestMethod = "PUT"; doOutput = true; setFixedLengthStreamingMode(file.length().coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
-            setRequestProperty("Authorization", auth(user, password)); setRequestProperty("Content-Type", "application/zip")
-            connectTimeout = 20_000; readTimeout = 120_000
-        }
-        file.inputStream().use { input -> connection.outputStream.use { output -> input.copyTo(output) } }
-        check(connection.responseCode in 200..299) { "坚果云上传失败：HTTP ${connection.responseCode} ${serverError(connection)}" }
-        connection.disconnect()
-    }
-
-    private fun ensureDirectory(base: String, user: String, password: String) {
-        val code = webDavStatus(base, user, password, "OPTIONS")
-        check(code in 200..399 || code == 405) {
-            if (code == 404) "坚果云目录不存在，请先在坚果云网页端创建英文目录" else "坚果云目录验证失败：HTTP $code"
-        }
-    }
-
-    private fun webDavStatus(base: String, user: String, password: String, method: String): Int {
-        val connection = (URL(base.trimEnd('/') + "/").openConnection() as HttpURLConnection).apply {
-            requestMethod = method; doOutput = method == "MKCOL"; setRequestProperty("Authorization", auth(user, password))
-            connectTimeout = 20_000; readTimeout = 30_000
-        }
-        val code = connection.responseCode
-        connection.disconnect()
-        return code
-    }
-
-    private fun webDavGet(base: String, user: String, password: String, name: String, target: File) {
-        val connection = (URL(endpoint(base)).openConnection() as HttpURLConnection).apply {
-            requestMethod = "GET"; setRequestProperty("Authorization", auth(user, password))
-            connectTimeout = 20_000; readTimeout = 120_000
-        }
-        check(connection.responseCode in 200..299) { "坚果云下载失败：HTTP ${connection.responseCode} ${serverError(connection)}" }
-        var total = 0L
-        connection.inputStream.use { input -> target.outputStream().use { output ->
-            val buffer = ByteArray(64 * 1024); var count: Int
-            while (input.read(buffer).also { count = it } >= 0) { total += count; require(total <= MAX_BACKUP_BYTES) { "备份文件过大" }; output.write(buffer, 0, count) }
-        } }
-        connection.disconnect()
-    }
-
-    private fun auth(user: String, password: String): String =
-        "Basic " + Base64.encodeToString("$user:$password".toByteArray(), Base64.NO_WRAP)
-
-    private fun serverError(connection: HttpURLConnection): String = runCatching {
-        connection.errorStream?.bufferedReader()?.use { it.readText().take(240) }.orEmpty()
-    }.getOrDefault("")
 
     fun encryptCredential(context: Context, value: String): String {
         if (value.isBlank()) return ""
