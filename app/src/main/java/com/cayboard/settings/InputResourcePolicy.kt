@@ -12,5 +12,5 @@ object InputResourcePolicy {
     internal fun isRetiredAsset(relative: String): Boolean =
         relative.removeSuffix(".schema.yaml").let { relative.endsWith(".schema.yaml") && it in retiredSchemas } ||
             relative in setOf("lua/cayboard_japanese_romaji.lua", "lua/cayboard_japanese_completion.lua",
-                LegacyNames.OLD_BUNDLED_CORPUS)
+                LegacyNames.OLD_BUNDLED_CORPUS, "fixed_zhwiki.dict.yaml")
 }

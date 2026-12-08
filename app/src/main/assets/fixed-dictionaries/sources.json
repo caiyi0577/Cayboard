@@ -1,5 +1,5 @@
 {
-  "revision": "20261117.3",
+  "revision": "20261207.1",
   "core_unique_pairs": 910989,
   "core_words": 1696939,
   "supplement_weight": 1,
@@ -14,13 +14,52 @@
       "entries": 3336,
       "sha256": "df3d3866418b69b89ca6eb521ccb0a0e1e63231c3016533582dc8f84383c2b35"
     },
-    "fixed_zhwiki": {
-      "entries": 1476903,
-      "sha256": "d02b5627dc0448d53de356915cff3316bf47153cd5e053782328d08be8d28147"
-    },
     "fixed_baidu": {
       "entries": 7455188,
       "sha256": "a84e742bb857113d63f05e46dde6df3ace0ca5e1b1d6f8ae30051d6d098d24e4"
+    },
+    "fixed_pronunciation": {
+      "entries": 735846,
+      "sha256": "e67c52c054413aa9f53db9f7c96c995d454ec7259784c1c9c246e38bd50ca0ec",
+      "existing_exact_duplicates": 855325,
+      "new_word_pairs": 733877,
+      "existing_word_reading_conflicts_skipped": 9003,
+      "compatible_reading_pairs": 1969,
+      "sources": {
+        "dicts/jichu.dict.yaml": {
+          "url": "https://raw.githubusercontent.com/amzxyz/rime-wanxiang-data/dabc08c940563c150baae442cd31222735e24a86/dicts/jichu.dict.yaml",
+          "sha256": "17a4added7d0296a21e398a98d290484d102a58aa61eda78f74db54b895e2f03",
+          "valid": 1561120,
+          "filtered": 84,
+          "included_pairs": 729073
+        },
+        "dicts/yaopin.dict.yaml": {
+          "url": "https://raw.githubusercontent.com/amzxyz/rime-wanxiang-data/dabc08c940563c150baae442cd31222735e24a86/dicts/yaopin.dict.yaml",
+          "sha256": "bd5ab825d39a6711d087ad16fc4cb7a58292c10916d983d22b13a0ff2b686c9e",
+          "valid": 19922,
+          "filtered": 2,
+          "included_pairs": 1519
+        },
+        "dicts/yixue.dict.yaml": {
+          "url": "https://raw.githubusercontent.com/amzxyz/rime-wanxiang-data/dabc08c940563c150baae442cd31222735e24a86/dicts/yixue.dict.yaml",
+          "sha256": "57ca4615782b144a3e9e40bf963d02c49f5d1348d748a6bf9635048cf25f505c",
+          "valid": 21426,
+          "filtered": 2,
+          "included_pairs": 2757
+        },
+        "dicts/duoyin.dict.yaml": {
+          "url": "https://raw.githubusercontent.com/amzxyz/rime-wanxiang-data/dabc08c940563c150baae442cd31222735e24a86/dicts/duoyin.dict.yaml",
+          "sha256": "cb670723b4dda5b9b16742100db602479fcf6ce5c61975be99460cef6e8e32ca",
+          "valid": 4444,
+          "included_pairs": 3333
+        },
+        "overwrite.txt": {
+          "url": "https://raw.githubusercontent.com/mozillazg/phrase-pinyin-data/99b9fa87503f6598c94dd7c083c170b71675410b/overwrite.txt",
+          "sha256": "ab5f531ad53b2d24ed03a1776549f549ecf83ecd2a59d60244fa802a09bc169a",
+          "valid": 909,
+          "included_pairs": 56
+        }
+      }
     }
   },
   "sources": [
@@ -431,18 +470,6 @@
       "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986"
     },
     {
-      "id": "web-slang",
-      "url": "https://github.com/felixonmars/fcitx5-pinyin-zhwiki/releases/download/0.3.1/web-slang-20261018.dict.yaml",
-      "bytes": 9092,
-      "sha256": "ca606427524e49ef67c2acf288677a0a43dcb67b3845e509039bc12dc15f0205"
-    },
-    {
-      "id": "zhwiki",
-      "url": "https://github.com/felixonmars/fcitx5-pinyin-zhwiki/releases/download/0.3.1/zhwiki-20261018.dict.yaml",
-      "bytes": 57688941,
-      "sha256": "5d8cc276aa9febb68ce1b95cfde07fdf2e21dfd2e89b8992f465aad95bed5241"
-    },
-    {
       "id": "baidu_official_20261117",
       "name": "百度输入法官网词库（查重后新增部分）",
       "category": "中文拼音",
@@ -694,14 +721,6 @@
     "ice-others": {
       "valid_rows": 633,
       "new_rows": 0
-    },
-    "zhwiki": {
-      "valid_rows": 1734068,
-      "new_rows": 1476798
-    },
-    "web-slang": {
-      "valid_rows": 423,
-      "new_rows": 105
     }
   },
   "english": {

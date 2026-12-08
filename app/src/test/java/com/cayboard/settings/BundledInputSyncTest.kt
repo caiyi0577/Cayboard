@@ -17,12 +17,14 @@ class BundledInputSyncTest {
     @Test fun removesUneditedRetiredLanguageResourcesAndKeepsPersonalData() {
         val target = folder.newFolder("retired"); val backups = folder.newFolder("retired-backup")
         val old = manifest("chinese", "cayboard_pinyin.schema.yaml") + manifest("japanese", "japanese.schema.yaml") +
-            manifest("spanish", "spanish.schema.yaml") + manifest("french", "french.schema.yaml")
+            manifest("spanish", "spanish.schema.yaml") + manifest("french", "french.schema.yaml") +
+            manifest("wiki", "fixed_zhwiki.dict.yaml")
         BundledInputSync.install(target, backups, old) { path ->
             when {
                 path.endsWith("cayboard_pinyin.schema.yaml") -> "chinese"
                 path.endsWith("japanese.schema.yaml") -> "japanese"
                 path.endsWith("spanish.schema.yaml") -> "spanish"
+                path.endsWith("fixed_zhwiki.dict.yaml") -> "wiki"
                 else -> "french"
             }.byteInputStream()
         }
@@ -32,6 +34,7 @@ class BundledInputSyncTest {
         assertTrue(BundledInputSync.install(target, backups, next) { error("Chinese resource is unchanged") })
         assertFalse(File(target, "japanese.schema.yaml").exists())
         assertFalse(File(target, "spanish.schema.yaml").exists())
+        assertFalse(File(target, "fixed_zhwiki.dict.yaml").exists())
         assertEquals("personal edit", File(target, "french.schema.yaml").readText())
         assertEquals("personal learning", File(target, "japanese.userdb").readText())
         assertEquals("chinese", File(target, "cayboard_pinyin.schema.yaml").readText())

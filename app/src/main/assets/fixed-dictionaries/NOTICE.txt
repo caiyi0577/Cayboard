@@ -1,4 +1,4 @@
-Fixed dictionary bundle, revision 20261116.1
+Fixed dictionary bundle, revision 20261207.1
 
 CyIME's original 19 built-in dictionaries and its complete 37-item online catalogue were acquired first.
 Original CyIME source: https://github.com/Cyletix/CyIME/tree/1.15.89
@@ -9,12 +9,16 @@ Additional dictionary sources:
 - iDvel/rime-ice, commit 927e1cf1d3eeb9bf4be85e3f684dba4dd485b6f6 (GPL-3.0-only).
   https://github.com/iDvel/rime-ice/tree/927e1cf1d3eeb9bf4be85e3f684dba4dd485b6f6
   License text: LICENSE-rime-ice.txt. Original headers and source files retained in the preparation archive.
-- felixonmars/fcitx5-pinyin-zhwiki, release 0.3.1, zhwiki/web-slang snapshot 20261018.
-  https://github.com/felixonmars/fcitx5-pinyin-zhwiki/releases/tag/0.3.1
-  Generator project: Unlicense (LICENSE-zhwiki-generator.txt).
-  Underlying word data derives from Chinese Wikipedia and Wikimedia projects/community web slang:
-  https://zh.wikipedia.org/ ; https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use
-  Wikimedia text reuse terms include CC BY-SA 4.0; the generator license does not replace source-data terms.
+- amzxyz/rime-wanxiang-data, commit dabc08c940563c150baae442cd31222735e24a86.
+  https://github.com/amzxyz/rime-wanxiang-data/tree/dabc08c940563c150baae442cd31222735e24a86
+  Original dictionary data (jichu, yaopin, yixue, duoyin), CC BY 4.0. License: LICENSE-wanxiang.txt.
+- mozillazg/phrase-pinyin-data contributors, overwrite.txt at commit 99b9fa87503f6598c94dd7c083c170b71675410b.
+  https://github.com/mozillazg/phrase-pinyin-data/tree/99b9fa87503f6598c94dd7c083c170b71675410b
+  License: LICENSE-phrase-pinyin-data.txt.
+
+The pronunciation supplement converts the selected sources to untoned Rime spellings, validates
+syllables, deduplicates against the active dictionaries, and uses supplemental weight 1.
+Alternative readings of existing words come from Wanxiang's compatibility table.
 
 Local modifications: validate pinyin, discard malformed/untypeable rows, remove duplicates against the
 existing core vocabulary, combine source lists, and assign new supplemental Chinese entries weight 1.

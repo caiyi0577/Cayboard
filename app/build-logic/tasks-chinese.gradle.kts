@@ -956,7 +956,7 @@ val prepareChineseDictionaries by tasks.registering {
         val iceDict = File(root, "cayboard_pinyin.dict.yaml")
         val othersImport = "  - cn_dicts/others   # 一些杂项\n"
         check(iceDict.readText().split(othersImport).size == 2) { "Upstream cayboard_pinyin import list changed" }
-        iceDict.writeText(iceDict.readText().replace(othersImport, othersImport + "  - cayboard_terms\n  - cayboard_di\n  - cayboard_mixed\n  - cayboard_corpus\n  - fixed_ice\n  - fixed_zhwiki\n  - fixed_baidu\n"))
+        iceDict.writeText(iceDict.readText().replace(othersImport, othersImport + "  - cayboard_terms\n  - cayboard_di\n  - cayboard_mixed\n  - cayboard_corpus\n  - fixed_ice\n  - fixed_baidu\n  - fixed_pronunciation\n"))
         // Minority readings for the joint decoder (t9/reading_table), same rule as tools/ime_lab/reading_table.py:
         // ln(count / count of the text's main reading) when below -1. The word model scores words, not readings,
         // so 的 (also di, as in 目的) took momodi from 默默地. The first imported table wins, as in Rime;
@@ -964,7 +964,7 @@ val prepareChineseDictionaries by tasks.registering {
         val firstWeight = HashMap<String, HashMap<String, Double>>()
         val spelled = Regex("[a-z]+( [a-z]+)*")
         Regex("(?m)^  - ([^\\s#]+)").findAll(iceDict.readText().substringAfter("import_tables:").substringBefore("\n..."))
-            .map { it.groupValues[1] }.filter { it !in setOf("cn_dicts/tencent", "cayboard_corpus", "fixed_ice", "fixed_zhwiki", "fixed_baidu") }.forEach { name ->
+            .map { it.groupValues[1] }.filter { it !in setOf("cn_dicts/tencent", "cayboard_corpus", "fixed_ice", "fixed_baidu", "fixed_pronunciation") }.forEach { name ->
                 var body = false
                 File(root, "$name.dict.yaml").forEachLine { line ->
                     if (!body) { body = line.trimEnd() == "..."; return@forEachLine }
