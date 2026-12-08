@@ -20,11 +20,11 @@ import java.security.MessageDigest
 object InstallIntegrity {
 
     /**
-     * 作者发布用的签名证书 SHA-256。公开版、好友包、老人包、CI 构建都是这一把（2026-09-22 生成，永不更换，
-     * 换了老用户就无法覆盖升级）。以后 F-Droid 等商店若用自己的密钥重签，把它的证书加到这里。
+     * Cayboard 发行签名证书的 SHA-256。原发行证书继续保留，本机发行密钥用于正式版覆盖升级。
      */
     internal val OFFICIAL_CERTS: Set<String> = setOf(
         "e0d419cbfc7715e0be5bd98e7e5a26ab7d147a67b15d0961797197e6c76c05e2",
+        "f8812d2d30c4990f543482e82b3211969425214ae96e368eeff73c2dd0651b38",
     )
 
     enum class Result {

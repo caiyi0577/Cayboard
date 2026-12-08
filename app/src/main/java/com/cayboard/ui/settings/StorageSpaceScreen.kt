@@ -1,10 +1,8 @@
 package com.cayboard.ui.settings
 
 import android.text.format.Formatter
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,7 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -41,8 +38,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -181,7 +176,7 @@ fun StorageSpaceScreen(
                         list.forEachIndexed { index, category ->
                             if (index > 0) {
                                 HorizontalDivider(
-                                    modifier = Modifier.padding(start = 56.dp),
+                                    modifier = Modifier.padding(horizontal = 16.dp),
                                     thickness = 0.5.dp,
                                     color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
                                 )
@@ -194,20 +189,6 @@ fun StorageSpaceScreen(
                                     .padding(16.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Box(
-                                    modifier = Modifier.size(40.dp)
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = categoryIcon(category.id),
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(22.dp)
-                                    )
-                                }
-                                Spacer(modifier = Modifier.width(16.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = category.title,
@@ -315,17 +296,6 @@ private fun MemorySection(
         )
 
     }
-}
-
-@Composable
-private fun categoryIcon(id: String): ImageVector = when (id) {
-    StorageStats.ID_MODELS -> lucideIcon(LucideSettingIcons.TABLE)
-    StorageStats.ID_SCHEMA_CACHE -> lucideIcon(LucideSettingIcons.SLIDERS)
-    StorageStats.ID_SCHEMAS -> lucideIcon(LucideSettingIcons.TABLE)
-    StorageStats.ID_CLIPBOARD -> lucideIcon(LucideSettingIcons.TABLE)
-    StorageStats.ID_LOGS -> lucideIcon(LucideSettingIcons.WAVEFORM)
-    StorageStats.ID_CACHE -> lucideIcon(LucideSettingIcons.CLIPBOARD)
-    else -> lucideIcon(LucideSettingIcons.TABLE)
 }
 
 private fun clearConfirmText(id: String): String = when (id) {
