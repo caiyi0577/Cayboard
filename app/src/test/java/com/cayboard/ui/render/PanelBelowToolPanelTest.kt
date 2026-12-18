@@ -25,7 +25,6 @@ import com.cayboard.ui.keyboard.KeyboardCallbacks
 import com.cayboard.ui.keyboard.KeyboardView
 import com.cayboard.ui.keyboard.LocalKeyboardInputPreferences
 import com.cayboard.ui.keyboard.TOOL_PANEL_BAR_HEIGHT
-import com.cayboard.ui.keyboard.TOOL_PANEL_HEIGHT
 import com.cayboard.ui.keyboard.rememberKeyboardInputPreferences
 import com.cayboard.ui.theme.KeyboardThemes
 import com.cayboard.viewmodel.KeyboardUiState
@@ -65,7 +64,7 @@ class PanelBelowToolPanelTest {
         val cases = listOf(
             Case("menu", null, 0, OverlayRoute.Menu),
             Case("menu-live", "LIVE", TOOL_PANEL_BAR_HEIGHT, OverlayRoute.Menu),
-            Case("menu-tool", "DIRECT", TOOL_PANEL_HEIGHT, OverlayRoute.Menu),
+            Case("schemas", null, 0, OverlayRoute.SchemaList),
             Case("schemas-live", "LIVE", TOOL_PANEL_BAR_HEIGHT, OverlayRoute.SchemaList),
         )
         val keyboardDp = 268
@@ -87,7 +86,8 @@ class PanelBelowToolPanelTest {
                         toolPanelVisible = c.display != null, toolPanelDisplay = c.display, toolPanelTitle = "AI 改写"),
                         callbacks,
                         // 和服务一样：键盘高度加上候选栏上面那一截（开着面板也算）
-                        Modifier.fillMaxWidth().height((keyboardDp + c.extraDp).dp).testTag("keyboard"))
+                        Modifier.fillMaxWidth().height((keyboardDp + c.extraDp).dp).testTag("keyboard"),
+                        fixedBottomInsetDp = 44)
                 }
             }
         }
@@ -96,14 +96,14 @@ class PanelBelowToolPanelTest {
             rule.waitForIdle()
             val keyboard = bounds("keyboard")
             val toolbar = bounds("toolbar-leading")
+            val topBar = bounds("keyboard-top-bar")
             val overlay = bounds("keyboard-overlay")
             shot(c.name)
             // 工具栏还在它自己那一行：在翻译栏、工具面板下面
             assertTrue("${c.name}: 工具栏 $toolbar 在上面那一截 ${c.extraDp}dp 之下",
                 toolbar.top >= keyboard.top + c.extraDp - 0.5f)
-            // 面板从工具栏下沿开始，不盖工具栏，也不在工具栏下面空出一条
-            assertTrue("${c.name}: 面板 $overlay 盖住了工具栏 $toolbar", overlay.top >= toolbar.bottom - 0.5f)
-            assertTrue("${c.name}: 面板 $overlay 离工具栏 $toolbar 太远", overlay.top - toolbar.bottom < 12f)
+            // 面板从实际工具栏的下沿开始。
+            assertEquals("${c.name}: 面板顶部跟工具栏下沿对齐", topBar.bottom, overlay.top, 0.5f)
             assertEquals("${c.name}: 面板底边贴着键盘底边", keyboard.bottom, overlay.bottom, 0.5f)
             rule.runOnIdle { vm.closeOverlay() }
             rule.waitForIdle()

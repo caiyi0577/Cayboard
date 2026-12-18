@@ -576,6 +576,14 @@ fun KeyboardView(
                     ?: state.fixedWidthDp.takeIf { it > 0 } ?: screenW).toFloat(),
                 state.keyboardHeightDp.toFloat()))
         }
+        val barScale = candidateBarScaleState.floatValue
+        val defaultBarHeight = candidateBarHeightDp(barScale)
+        // Match the docked footer while keeping room for the existing key grid.
+        val barHeight = if (!state.isFloatingMode && !resizeActive && !state.handwritingExpanded &&
+            !rememberRoundedKeyboardBottom()) {
+            val footerHeight = fixedBottomInsetDp + renderedBottomPaddingDp + KeyboardGridBottomMargin.value
+            maxOf(defaultBarHeight, minOf(footerHeight, state.keyboardHeightDp - MINIMUM_KEY_BODY_HEIGHT_DP))
+        } else defaultBarHeight
         // 候选栏上面那一截的高度（翻译栏、工具面板、剪贴板搜索、拼音编辑条）；菜单等面板据此让开工具栏，见 belowCandidateBar。
         val aboveCandidateBarPx = remember { mutableIntStateOf(0) }
         Box(modifier = Modifier.fillMaxSize().then(contentModifier).inlineQuickActionGestures(inlineEditor).onSizeChanged { size ->
@@ -1079,9 +1087,10 @@ fun KeyboardView(
             androidx.compose.runtime.CompositionLocalProvider(
                 LocalCorrectedCandidates provides correctionMarks,
                 LocalCorrectionFullScheme provides correctionScheme.takeIf { !doublePinyinKeysShown }) {
-            ScaledCandidateBar(candidateBarScaleState.floatValue) {
+            ScaledCandidateBar(barScale) {
             CandidateBar(
-                modifier = Modifier.then(if (holdingBar) Modifier.clearAndSetSemantics {}.pointerInput(Unit) {
+                barHeight = (barHeight / barScale).dp,
+                modifier = Modifier.testTag("keyboard-top-bar").then(if (holdingBar) Modifier.clearAndSetSemantics {}.pointerInput(Unit) {
                     awaitPointerEventScope {
                         while (true) {
                             awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
@@ -1815,7 +1824,7 @@ fun KeyboardView(
                     val toolbarSlot = handwritingOverlaySlot
                     Box((if (toolbarSlot == null) Modifier.align(Alignment.TopCenter).fillMaxWidth()
                         else Modifier.align(Alignment.BottomCenter)
-                            .padding(bottom = (toolbarSlot.heightDp - candidateBarHeightDp(candidateBarScaleState.floatValue)).coerceAtLeast(0f).dp)
+                            .padding(bottom = (toolbarSlot.heightDp - barHeight).coerceAtLeast(0f).dp)
                             .absoluteOffset(x = toolbarSlot.offsetXDp.dp).width(toolbarSlot.widthDp.dp))
                         .keyboardPanelBackground(keyboardBgColor)
                         .then(if (!overlayVisibility.targetState) Modifier.clearAndSetSemantics {} else Modifier)) {
@@ -1930,9 +1939,9 @@ fun KeyboardView(
                 visible = page is KeyboardPage.Overlay,
                 modifier = (handwritingOverlaySlot?.let { slot ->
                     Modifier.align(Alignment.BottomCenter).absoluteOffset(x = slot.offsetXDp.dp).width(slot.widthDp.dp)
-                        .height((slot.heightDp - candidateBarHeightDp(candidateBarScaleState.floatValue)).coerceAtLeast(0f).dp)
+                        .height((slot.heightDp - barHeight).coerceAtLeast(0f).dp)
                 } ?: Modifier.fillMaxSize().belowCandidateBar(aboveCandidateBarPx,
-                    candidateBarHeightDp(candidateBarScaleState.floatValue).dp))
+                    barHeight.dp))
                     .testTag("keyboard-overlay"),
                 visibility = overlayVisibility,
                 revealState = overlayReveal,

@@ -115,6 +115,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
@@ -215,6 +216,7 @@ fun CandidateBar(
     commentsAreGlosses: Boolean = false,
     glidePreviewText: String = "",
     isGlidePreview: Boolean = false,
+    barHeight: Dp = CANDIDATE_BAR_BASE_HEIGHT_DP.dp,
 ) {
     val themeSurface = com.cayboard.ui.theme.LocalKeyboardPalette.current?.surface
         ?: visuals.preeditBackgroundColor.takeUnless { it == Color.Unspecified || it.alpha == 0f }
@@ -402,8 +404,8 @@ fun CandidateBar(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .then(if (state is CandidateBarState.ClipboardDisplay) Modifier.heightIn(min = 44.dp)
-                else Modifier.height(44.dp))
+            .then(if (state is CandidateBarState.ClipboardDisplay) Modifier.heightIn(min = barHeight)
+                else Modifier.height(barHeight))
             .onGloballyPositioned {
                 barOrigin = it.positionInWindow()
                 barTopInWindow = barOrigin.y

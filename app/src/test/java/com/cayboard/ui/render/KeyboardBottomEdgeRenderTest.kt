@@ -14,6 +14,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
@@ -31,6 +32,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.cayboard.keyboard.KeyboardPanelLaunch
+import com.cayboard.keyboard.OverlayRoute
 import com.cayboard.engine.EngineCandidate
 import com.cayboard.engine.T9InputController
 import com.cayboard.service.CandidateState
@@ -41,12 +43,15 @@ import com.cayboard.settings.SettingsPreferences
 import com.cayboard.ui.keyboard.AppFonts
 import com.cayboard.ui.keyboard.KeyboardCallbacks
 import com.cayboard.ui.keyboard.KeyboardDispatchAction
+import com.cayboard.ui.keyboard.KeyboardGridBottomMargin
 import com.cayboard.ui.keyboard.KeyboardView
+import com.cayboard.ui.keyboard.NavigationStripBelowCard
 import com.cayboard.ui.settings.LayoutDisplaySettingsContent
 import com.cayboard.ui.settings.SettingsSearchFocus
 import com.cayboard.ui.settings.SettingsSearchIndex
 import com.cayboard.ui.theme.KeyboardThemes
 import com.cayboard.ui.theme.CayboardTheme
+import com.cayboard.ui.theme.resolveKeyboardPalette
 import com.cayboard.viewmodel.KeyboardUiState
 import com.cayboard.viewmodel.KeyboardViewModel
 import org.junit.Assert.assertEquals
@@ -68,6 +73,68 @@ import kotlin.math.roundToInt
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class KeyboardBottomEdgeRenderTest {
     @get:Rule val rule = createAndroidComposeRule<androidx.activity.ComponentActivity>()
+
+    @Test fun dockedHeaderMatchesTheFooterAndStaysSolidAcrossTheToolMenuTransition() {
+        val app = rule.activity.application
+        KeysConfigHelper.loadConfig(app)
+        KeyboardThemes.initFromConfig(app)
+        AppFonts.initialize(app)
+        val viewModel = spy(KeyboardViewModel(app))
+        val callbacks = KeyboardCallbacks(onKeyPress = { _, _ -> }, onCandidateSelect = {})
+        val t9 = mock<T9InputController> {
+            on { leftPanelState } doReturn T9InputController.LeftPanelState.IDLE
+            on { firstOptions } doReturn emptyList()
+        }
+        doReturn(t9).whenever(viewModel).bindT9Controller(callbacks)
+        val backdrop = Color(0xFF91AFD1)
+        val expected = resolveKeyboardPalette("soft_blue", true).background
+        val bottomInset = mutableIntStateOf(44)
+        rule.setContent {
+            Box(Modifier.size(360.dp, (244 + bottomInset.intValue).dp).background(backdrop)
+                .testTag("solid-menu-viewport")) {
+                NavigationStripBelowCard(bottomInset.intValue.dp, card = null, followCard = false,
+                    onBounds = {}, surface = Modifier.background(expected))
+                KeyboardView(viewModel, KeyboardUiState(keyboardHeightDp = 244,
+                    currentSchemaId = "t9_pinyin", isDarkTheme = true, themeId = "soft_blue"),
+                    callbacks, modifier = Modifier.size(360.dp, 244.dp),
+                    fixedBottomInsetDp = bottomInset.intValue, inputSessionManagedByHost = true)
+            }
+        }
+        fun bounds(tag: String) = rule.onNodeWithTag(tag, true).fetchSemanticsNode().boundsInWindow
+        val card = rule.onNodeWithTag("fixed-keyboard-card").fetchSemanticsNode().boundsInWindow
+        val footerHeight = bounds("navigation-strip").bottom - bounds("t9-enter-key").bottom
+        val bar = bounds("keyboard-top-bar")
+        assertEquals(44f, bounds("navigation-strip").height, 1f)
+        assertEquals(44f + KeyboardGridBottomMargin.value, bar.height, 1f)
+        assertEquals(footerHeight, bar.height, 2f)
+        val root = rule.activity.window.decorView
+        val bitmap = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
+        fun assertSolidAt(vararg positions: Int) = rule.runOnIdle {
+            root.draw(android.graphics.Canvas(bitmap))
+            for (y in positions) {
+                val sampled = bitmap.getPixel(card.left.roundToInt() + 9, card.top.roundToInt() + y)
+                assertEquals("solid keyboard background at y=$y", expected.toArgb(), sampled)
+            }
+        }
+        assertSolidAt(25)
+        save("solid-keyboard", "solid-menu-viewport")
+        rule.mainClock.autoAdvance = false
+        rule.runOnIdle { viewModel.showOverlay(OverlayRoute.Menu) }
+        rule.mainClock.advanceTimeBy(32)
+        rule.onNodeWithTag("menu-pages", true).assertExists()
+        assertSolidAt(25)
+        rule.mainClock.autoAdvance = true
+        rule.onNodeWithTag("menu-pages", true).assertIsDisplayed()
+        assertEquals(bar.bottom, bounds("keyboard-overlay").top, 1f)
+        assertSolidAt(25, 65, 150)
+        save("solid-tool-menu", "solid-menu-viewport")
+        rule.runOnIdle { viewModel.closeOverlay() }
+        rule.onNodeWithTag("menu-pages", true).assertDoesNotExist()
+        assertSolidAt(25)
+        rule.runOnIdle { bottomInset.intValue = 18 }
+        assertEquals(44f, bounds("keyboard-top-bar").height, 1f)
+        assertEquals(18f, bounds("navigation-strip").height, 1f)
+    }
 
     @Test fun bottomPositionIsReachableFromSettingsSearch() {
         val context = rule.activity

@@ -3387,11 +3387,8 @@ class CayboardInputMethodService : InputMethodService(), LifecycleOwner, SavedSt
                     if (AndroidPlatform.navBarColorIgnored) {
                         // Android 15 起（targetSdk 35）这个颜色系统不再画，导航区照旧由 Compose 画；只是把键盘底色报出去，
                         // 小米「输入法全面屏优化」（含 LSP 模块开的）用它给键盘下面那条系统栏上色，不报就是系统默认色（#144）。
-                        // 图片/渐变背景没有单一颜色可报，玻璃效果（半透明）及底部圆角都需要保持透明导航栏。
-                        val bgType = theme.keyboardBackground?.type
                         val rounded = SettingsPreferences.roundedKeyboardBottom(this)
-                        val transparentNav = rounded
-                        win.setNavigationBarColor(if (transparentNav) android.graphics.Color.TRANSPARENT
+                        win.setNavigationBarColor(if (rounded) android.graphics.Color.TRANSPARENT
                             else bgColor.copy(alpha = 1f).toArgb())
                     } else {
                         win.setNavigationBarColor(android.graphics.Color.TRANSPARENT)
