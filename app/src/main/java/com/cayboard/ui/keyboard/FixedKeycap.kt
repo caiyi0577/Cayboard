@@ -87,11 +87,13 @@ internal fun Modifier.fixedSkinKeycap(label: String, pressed: Boolean): Modifier
         val sourceY = if (pressed) 150 else 0
         val travel = if (pressed) min(1.25.dp.toPx(), size.height * .035f) else 0f
         val faceHeight = size.height - travel
-        val scale = min(density / 3f, min(faceHeight / 114f, size.width / 106f))
-        val dx = floatArrayOf(0f, 33f * scale, size.width - 33f * scale, size.width)
-        val dy = floatArrayOf(travel, travel + 49f * scale, size.height - 45f * scale, size.height)
-        val sx = intArrayOf(2, 35, 75, 108)
+        // The atlas has a one-pixel drop shadow on each side of the face. Exclude
+        // those columns so the painted gap matches the row gap at every density.
+        val sx = intArrayOf(3, 35, 75, 107)
         val sy = intArrayOf(1, 50, 70, 115)
+        val scale = min(density / 3f, min(faceHeight / (sy[3] - sy[0]), size.width / (sx[3] - sx[0])))
+        val dx = floatArrayOf(0f, (sx[1] - sx[0]) * scale, size.width - (sx[3] - sx[2]) * scale, size.width)
+        val dy = floatArrayOf(travel, travel + (sy[1] - sy[0]) * scale, size.height - (sy[3] - sy[2]) * scale, size.height)
         val radius = CornerRadius(FixedKeycapCornerRadius.toPx())
         val insetPath = Path().apply { addRoundRect(RoundRect(Rect(0f, travel, size.width, size.height), radius)) }
         val topInset = 3.dp.toPx()

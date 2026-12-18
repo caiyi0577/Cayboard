@@ -16,10 +16,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -38,6 +40,41 @@ import java.io.File
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class DarkKeycapDepthRenderTest {
     @get:Rule val rule = createAndroidComposeRule<androidx.activity.ComponentActivity>()
+
+    @Test fun idleKeyFacesLeaveEqualGapsAlongBothAxes() {
+        val background = Color(0xFF1E1E1E)
+        rule.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(4f)) {
+                Column(Modifier.requiredSize(96.dp, 96.dp).background(background).testTag("keycap-grid")) {
+                    for (label in listOf("a", "功能")) {
+                        Row(Modifier.weight(1f)) {
+                            repeat(2) {
+                                Box(Modifier.weight(1f).fillMaxHeight().padding(scaledKeyVisualPadding())
+                                    .fixedSkinKeycap(label, pressed = false))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        val grid = rule.onNodeWithTag("keycap-grid").fetchSemanticsNode().boundsInWindow
+        val bitmap = Bitmap.createBitmap(grid.width.toInt(), grid.height.toInt(), Bitmap.Config.ARGB_8888)
+        rule.runOnIdle {
+            val canvas = android.graphics.Canvas(bitmap)
+            canvas.translate(-grid.left, -grid.top)
+            rule.activity.window.decorView.draw(canvas)
+        }
+        val midX = bitmap.width / 2
+        val midY = bitmap.height / 2
+        // Dark atlas pixels count as part of the visible gap as well as exposed background.
+        fun isGap(x: Int, y: Int) = android.graphics.Color.green(bitmap.getPixel(x, y)) < 44
+        for (y in listOf(midY / 2, midY + midY / 2)) {
+            val gap = (midX - 12 until midX + 12).count { x -> isGap(x, y) }
+            assertEquals("Gap between key faces in the same row", 8, gap)
+        }
+        val rowGap = (midY - 12 until midY + 12).count { y -> isGap(midX / 2, y) }
+        assertEquals("Gap between key faces in adjacent rows", 8, rowGap)
+    }
 
     @Test fun deleteSwipeFeedbackFollowsKeycapCornersInBothAppearances() {
         AppFonts.initialize(rule.activity)
