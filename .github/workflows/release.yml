@@ -177,13 +177,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           apk="distribution/Cayboard-$VERSION-full-release-arm64-v8a.apk"
-          notes="$RUNNER_TEMP/cayboard-release-notes.md"
-          cat > "$notes" <<'EOF'
-          Android ARM64 完整版，包含离线中文词库、X-ASR 语音识别、Hy-MT2 翻译和手写模型。
-          云端编译并使用 Cayboard 正式证书签名。
-
-          2.1.21 支持通用 HTTPS WebDAV 云备份，精简了「存储空间」页面，并更新了正式发行证书。
-          EOF
+          notes="docs/releases/$VERSION.md"
+          test -s "$notes"
           gh release create "$RELEASE_TAG" --target "$GITHUB_SHA" --title "Cayboard $VERSION" --notes-file "$notes" --draft
           gh release upload "$RELEASE_TAG" "$apk" distribution/SHA256SUMS.txt
           gh release edit "$RELEASE_TAG" --draft=false --latest
