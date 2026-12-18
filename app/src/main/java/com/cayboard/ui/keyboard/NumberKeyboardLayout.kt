@@ -200,36 +200,39 @@ private fun NumberRows(
     specialKeyTextColor: Color = Color.White,
     enterKeyText: String = "确定",
 ) {
-    val modeWeight = 0.8f
+    val sideRailWeight = 0.8f
+    val digitGridWeight = 3.4f
     val symFontSize = if (compactMode) 14.sp else 18.sp
     val keyFontSize = if (compactMode) 16.sp else androidx.compose.ui.unit.TextUnit.Unspecified
     val ctrlFontSize = if (compactMode) 12.sp else androidx.compose.ui.unit.TextUnit.Unspecified
     // 左栏符号可在「按键符号 → 数字侧栏」改（用户 11-09）；没改过仍是 + - * /。四格一屏，多出的上下滑，末尾一格「编辑」。
     val symbols = SideSymbolTarget.NUMBER.resolve(LocalKeyboardInputPreferences.current.symbolsFor(SideSymbolTarget.NUMBER))
     Column(Modifier.fillMaxSize()) {
-        // Numeric navigation uses the operator-column width, independent of the text row.
         Row(Modifier.fillMaxWidth().weight(3f)) {
             NumberSymbolRail(symbols = symbols, onKeyPress = onKeyPress, onKeyPressDown = onKeyPressDown,
                 backgroundColor = keyBackgroundColor, textColor = keyTextColor, fontSize = symFontSize,
                 shadowEnabled = shadowEnabled, shadowElevation = shadowElevation, shadowShapeRadius = shadowShapeRadius,
-                modifier = Modifier.weight(0.8f).fillMaxHeight().testTag("number-operators")
+                modifier = Modifier.weight(sideRailWeight).fillMaxHeight().testTag("number-operators")
                     .padding(scaledKeyVisualPadding())
                     // 键缝动效：左栏不是键，按它不画；登记位置是为了线能绕着它走。
                     )
-            Column(Modifier.weight(3.4f).fillMaxHeight()) {
+            Column(Modifier.weight(digitGridWeight).fillMaxHeight()) {
+                CompositionLocalProvider(LocalFixedKeycapStyle provides FixedKeycapStyle.T9_GRID) {
                 listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9")).forEach { row ->
                     Row(Modifier.fillMaxWidth().weight(1f)) {
                         row.forEach { key ->
                             KeyButton(text = key, onClick = { onKeyPress(key) },
                                 backgroundColor = keyBackgroundColor, textColor = keyTextColor,
-                                onPress = { onKeyPressDown?.invoke(key) }, modifier = Modifier.weight(1f),
+                                onPress = { onKeyPressDown?.invoke(key) },
+                                modifier = Modifier.weight(1f).testTag("number-digit:$key"),
                                 shadowEnabled = shadowEnabled, shadowElevation = shadowElevation,
                                 shadowShapeRadius = shadowShapeRadius, fontSize = keyFontSize)
                         }
                     }
                 }
+                }
             }
-            Column(Modifier.weight(0.8f).fillMaxHeight().testTag("number-actions")) {
+            Column(Modifier.weight(sideRailWeight).fillMaxHeight().testTag("number-actions")) {
                 SwipeableIconKeyButton(
                     icon = deleteIconPainter(),
                     onClick = { onKeyPress("delete") }, backgroundColor = specialKeyBackgroundColor,
@@ -258,30 +261,37 @@ private fun NumberRows(
             }
         }
         Row(Modifier.fillMaxWidth().weight(1f)) {
-            for (slot in 1..2) KeyboardModeKey(slot = slot, page = KeyboardInputPage.NUMBERS,
+            KeyboardModeKey(slot = 1, page = KeyboardInputPage.NUMBERS,
                 onKeyPress = onKeyPress, backgroundColor = specialKeyBackgroundColor,
-                textColor = specialKeyTextColor, modifier = Modifier.weight(modeWeight),
+                textColor = specialKeyTextColor, modifier = Modifier.weight(sideRailWeight),
                 onKeyPressDown = onKeyPressDown, shadowEnabled = shadowEnabled,
                 shadowElevation = shadowElevation, shadowShapeRadius = shadowShapeRadius)
-            KeyButton(text = "0", onClick = { onKeyPress("0") },
-                backgroundColor = keyBackgroundColor, textColor = keyTextColor,
-                modifier = Modifier.weight(3.4f - 2 * modeWeight).testTag("number-zero"), onPress = { onKeyPressDown?.invoke("0") },
-                shadowEnabled = shadowEnabled, shadowElevation = shadowElevation,
-                shadowShapeRadius = shadowShapeRadius, fontSize = keyFontSize)
-            // 点键上角标「:」（用户 11-09：IP 后面接端口 192.168.1.1:8080）。和空格两侧标点键同一个「底排标点固定上滑」：
-            // 开着时上滑或长按输入，不随「反转上下滑方向」变成下滑（键在屏幕底边，往下滑不出去）。
-            val bottomSwipeUp = LocalKeyboardInputPreferences.current.bottomPunctuationSwipeUp
-            SwipeableKeyButton(text = ".", onClick = { onKeyPress(".") },
-                backgroundColor = keyBackgroundColor, textColor = keyTextColor,
-                modifier = Modifier.weight(0.8f).testTag("number-dot-key"), onPress = { onKeyPressDown?.invoke(".") },
-                swipeText = NUMBER_DOT_ALTERNATE, symbolInputText = NUMBER_DOT_ALTERNATE,
-                onSwipe = { onKeyPress(NUMBER_DOT_ALTERNATE) }, onSwipeStateChange = onSwipeStateChange,
-                followSymbolSwipeDirection = !bottomSwipeUp, keepSymbolSwipeOnLongPress = bottomSwipeUp,
-                shadowEnabled = shadowEnabled, shadowElevation = shadowElevation,
-                shadowShapeRadius = shadowShapeRadius, fontSize = keyFontSize)
+            Row(Modifier.weight(digitGridWeight).fillMaxHeight()) {
+                KeyboardModeKey(slot = 2, page = KeyboardInputPage.NUMBERS,
+                    onKeyPress = onKeyPress, backgroundColor = specialKeyBackgroundColor,
+                    textColor = specialKeyTextColor, modifier = Modifier.weight(1f),
+                    onKeyPressDown = onKeyPressDown, shadowEnabled = shadowEnabled,
+                    shadowElevation = shadowElevation, shadowShapeRadius = shadowShapeRadius)
+                KeyButton(text = "0", onClick = { onKeyPress("0") },
+                    backgroundColor = keyBackgroundColor, textColor = keyTextColor,
+                    modifier = Modifier.weight(1f).testTag("number-zero"), onPress = { onKeyPressDown?.invoke("0") },
+                    shadowEnabled = shadowEnabled, shadowElevation = shadowElevation,
+                    shadowShapeRadius = shadowShapeRadius, fontSize = keyFontSize)
+                // 点键上角标「:」（用户 11-09：IP 后面接端口 192.168.1.1:8080）。和空格两侧标点键同一个「底排标点固定上滑」：
+                // 开着时上滑或长按输入，不随「反转上下滑方向」变成下滑（键在屏幕底边，往下滑不出去）。
+                val bottomSwipeUp = LocalKeyboardInputPreferences.current.bottomPunctuationSwipeUp
+                SwipeableKeyButton(text = ".", onClick = { onKeyPress(".") },
+                    backgroundColor = keyBackgroundColor, textColor = keyTextColor,
+                    modifier = Modifier.weight(1f).testTag("number-dot-key"), onPress = { onKeyPressDown?.invoke(".") },
+                    swipeText = NUMBER_DOT_ALTERNATE, symbolInputText = NUMBER_DOT_ALTERNATE,
+                    onSwipe = { onKeyPress(NUMBER_DOT_ALTERNATE) }, onSwipeStateChange = onSwipeStateChange,
+                    followSymbolSwipeDirection = !bottomSwipeUp, keepSymbolSwipeOnLongPress = bottomSwipeUp,
+                    shadowEnabled = shadowEnabled, shadowElevation = shadowElevation,
+                    shadowShapeRadius = shadowShapeRadius, fontSize = keyFontSize)
+            }
             ActionKeyButton(text = enterKeyText, onClick = { onKeyPress("enter") },
                 backgroundColor = specialKeyBackgroundColor, textColor = specialKeyTextColor,
-                modifier = Modifier.weight(0.8f), onPress = { onKeyPressDown?.invoke("enter") },
+                modifier = Modifier.weight(sideRailWeight), onPress = { onKeyPressDown?.invoke("enter") },
                 shadowEnabled = shadowEnabled, shadowElevation = shadowElevation,
                 shadowShapeRadius = shadowShapeRadius, fontSize = ctrlFontSize)
         }
@@ -320,8 +330,7 @@ private fun NumberSymbolRail(
             }
         } else Modifier
     }
-    BoxWithConstraints(modifier
-        .fixedSkinKeycap("功能", false)) {
+    BoxWithConstraints(modifier.fixedSkinKeycap("分词", false)) {
         val rowHeight = maxHeight / 4
         val railState = rememberLazyListState()
         LazyColumn(state = railState, modifier = Modifier.fillMaxSize().testTag("number-symbol-rail")

@@ -22,7 +22,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.CompositionLocalProvider
@@ -37,7 +36,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.testTag
@@ -123,22 +121,23 @@ fun SymbolKeyboardLayout(
         horizontal = keySpacing.first?.dp ?: 2.dp,
         vertical = keySpacing.second?.dp ?: 2.dp,
     )) {
-    Column(
+    BoxWithConstraints(
         modifier = bodyModifier
             .fillMaxWidth()
             .inheritKeyboardBackground(inheritBackground)
             .keyboardPanelBackground(backgroundColor)
             .padding(bottom = KeyboardGridBottomMargin)
     ) {
+        val grid = symbolGridGeometry(maxWidth.value, (maxHeight * .75f).value)
+        val columns = grid.columns
+        val visibleCategories = columns - 3
+        Column(Modifier.fillMaxSize()) {
         // 内容区：符号网格 + HorizontalPager
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(3f)
-                .padding(bottom = 4.dp)
         ) {
-            val grid = symbolGridGeometry(maxWidth.value, maxHeight.value)
-            val columns = grid.columns
             val symbolFontSize = (20f * keyContentScale(maxWidth.value / columns, grid.rowHeightDp)).sp
             // 符号网格自成一格：按网格自身格宽算度量（不套主体键宽上限/gutter）
             val gridMetrics = keyVisualMetrics(
@@ -204,8 +203,6 @@ fun SymbolKeyboardLayout(
 
         }
 
-        // 和标准 26 键共用底栏权重；分类只占余下空间，不挤压两侧入口。
-        val bottom = QwertyBottomRowWeights.Standard
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -221,25 +218,21 @@ fun SymbolKeyboardLayout(
                         if (onKeyPressDown != null) onKeyPressDown(action) else onHapticFeedback?.invoke()
                     },
                     backgroundColor = specialKeyBackgroundColor, textColor = specialKeyTextColor,
-                    modifier = Modifier.weight(bottom.mode),
+                    modifier = Modifier.weight(1f),
                     shadowEnabled = shadowEnabled, shadowElevation = shadowElevation,
                     shadowShapeRadius = shadowShapeRadius,
                 )
             }
             BoxWithConstraints(
                 modifier = Modifier
-                    .weight(bottom.total - 2 * bottom.mode - bottom.enter)
+                    .weight(visibleCategories.toFloat())
                     .fillMaxHeight()
                     .testTag("symbol-category-strip"),
                 contentAlignment = Alignment.CenterStart,
             ) {
-                // The rail uses the same footer and key inset as the adjacent actions.
-                // Only tab width is capped; a tablet must not get a shorter category row.
-                val tabWidth = (maxHeight * 1.1f).coerceIn(48.dp, 88.dp)
+                val tabWidth = maxWidth / visibleCategories.toFloat()
                 Row(
-                    Modifier.fillMaxSize().padding(scaledKeyVisualPadding())
-                        .clip(RoundedCornerShape(LocalKeyCornerRadius.current))
-                        .horizontalScroll(rememberScrollState()),
+                    Modifier.fillMaxSize().horizontalScroll(rememberScrollState()),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     displayCategories.forEachIndexed { index, category ->
@@ -250,10 +243,7 @@ fun SymbolKeyboardLayout(
                                 onHapticFeedback?.invoke()
                                 scope.launch { pagerState.animateScrollToPage(index) }
                             },
-                            // The rail already paints the fill; tabs only add the selection tint.
-                            backgroundColor = Color.Transparent,
-                            textColor = textColor,
-                            selectedBackgroundColor = textColor.copy(alpha = 0.12f),
+                            fontSize = (tabWidth.value / category.name.length * .88f).coerceAtMost(16f).sp,
                             modifier = Modifier.width(tabWidth).fillMaxHeight()
                                 .testTag("symbol-category:${category.id}"),
                         )
@@ -272,7 +262,7 @@ fun SymbolKeyboardLayout(
                 onSwipeUp = { onSelect("clear_all") }, onSwipeDown = { onSelect("undo_clear") },
                 backgroundColor = specialKeyBackgroundColor,
                 iconColor = specialKeyTextColor,
-                modifier = Modifier.weight(bottom.enter).testTag("symbol-delete")
+                modifier = Modifier.weight(1f).testTag("symbol-delete")
                     .semantics { contentDescription = "删除" },
                 shadowEnabled = shadowEnabled,
                 shadowElevation = shadowElevation,
@@ -280,6 +270,7 @@ fun SymbolKeyboardLayout(
             )
         }
 
+        }
     }
     }
     }
@@ -320,9 +311,7 @@ private fun SymbolCategoryTab(
     name: String,
     isSelected: Boolean,
     onClick: () -> Unit,
-    backgroundColor: Color,
-    textColor: Color,
-    selectedBackgroundColor: Color,
+    fontSize: androidx.compose.ui.unit.TextUnit,
     modifier: Modifier = Modifier,
 ) {
     val selection = selectionColors()
@@ -336,13 +325,13 @@ private fun SymbolCategoryTab(
                 onClick { onClick(); true }
             }
             .tolerantClick(interactionSource = interactionSource, onClick = onClick)
-            .padding(horizontal = 1.dp)
+            .padding(scaledKeyVisualPadding())
             .fixedSkinKeycap("功能", pressed)
             .then(if (isSelected) Modifier.background(selection.quietFill) else Modifier),
         contentAlignment = Alignment.Center,
     ) {
         Text(name, color = if (isSelected) selection.quietContent else fixedSkinContentColor("功能").copy(alpha = .65f),
-            fontSize = 16.sp, maxLines = 1, textAlign = TextAlign.Center,
+            fontSize = fontSize, maxLines = 1, textAlign = TextAlign.Center,
             fontFamily = AppFonts.keyFontFamily)
         if (isSelected) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth(.55f)
             .height(2.dp).background(selection.quietContent))

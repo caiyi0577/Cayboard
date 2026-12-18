@@ -194,11 +194,12 @@ class ModeNavigationTest {
         val first = bounds(1); val second = bounds(2)
         assertEquals("first mode key aligns with operators", operators.left, first.left, 1.5f)
         assertEquals("first mode key spans operator width", operators.width, first.width, 1.5f)
-        assertEquals("both mode keys have equal widths", first.width, second.width, 1.5f)
         assertEquals("second mode key sits immediately to the right", first.right, second.left, 1.5f)
         val zero = rule.onNodeWithTag("number-zero", true).fetchSemanticsNode().boundsInRoot
+        val dot = rule.onNodeWithTag("number-dot-key", true).fetchSemanticsNode().boundsInRoot
         assertEquals("zero starts after both mode keys", second.right, zero.left, 1.5f)
-        assertTrue("zero must no longer take most of the bottom row", zero.width < first.width * 2.5f)
+        assertEquals("zero is one digit column wide", second.width, zero.width, 1.5f)
+        assertEquals("decimal point is one digit column wide", zero.width, dot.width, 1.5f)
     }
 
     private fun bounds(slot: Int): Rect = rule.onNodeWithTag("mode-slot-$slot", true).fetchSemanticsNode().boundsInRoot
@@ -218,27 +219,28 @@ class ModeNavigationTest {
     }
     private fun verifyTriangle(label: String, screenshot: String) {
         val original = vm.keyboardState.value
-        val first = bounds(1); val second = bounds(2)
-        label(1, "!@#"); label(2, "123")
+        val first = bounds(1)
+        val number = if (original is KeyboardLayoutState.English)
+            rule.onNodeWithTag("qwerty-number-key", true).fetchSemanticsNode().boundsInRoot else bounds(2)
+        label(1, "!@#")
         tapAt(first) // text -> symbols
         label(1, label); label(2, "123")
-        same(first, bounds(1)); same(second, bounds(2))
         rule.onNodeWithText("暂无最近使用").assertDoesNotExist()
         save("$screenshot-symbols")
-        tapAt(first) // same physical coordinate -> text
+        tapAt(bounds(1))
         rule.runOnIdle { assertEquals(original, vm.keyboardState.value); assertTrue(vm.page.value is KeyboardPage.Main) }
-        tapAt(second) // text -> numbers
+        tapAt(number) // text -> numbers
         label(1, "!@#"); label(2, label)
         assertNumericNavigationColumns()
         rule.onNodeWithText("1").performTouchInput { click() }
         save("$screenshot-numbers")
-        tapAt(bounds(2)) // numeric return shares the operator-column width
+        tapAt(bounds(2))
         rule.runOnIdle { assertEquals(original, vm.keyboardState.value); assertTrue(vm.page.value is KeyboardPage.Main) }
-        tapAt(first); tapAt(second) // text -> symbols -> numbers
+        tapAt(first); tapAt(bounds(2)) // text -> symbols -> numbers
         label(1, "!@#"); label(2, label)
-        tapAt(first) // numbers -> symbols
+        tapAt(bounds(1)) // numbers -> symbols
         label(1, label); label(2, "123")
-        tapAt(first) // symbols -> text, never back to numbers
+        tapAt(bounds(1)) // symbols -> text
         rule.runOnIdle {
             assertEquals(original, vm.keyboardState.value)
             assertTrue(vm.page.value is KeyboardPage.Main)
@@ -259,10 +261,10 @@ class ModeNavigationTest {
     @Test fun englishReturnNeverUsesGlobeOrChangesLanguage() { mount("cayboard_pinyin", true); verifyTriangle("ABC", "english") }
     @Test fun chinese14KeepsTheSameTwoSlots() { mount("pinyin_14jian"); verifyTriangle("中文", "chinese14") }
     @Test fun doublePinyinKeepsTheSameTwoSlots() { mount("double_pinyin_flypy"); verifyTriangle("中文", "double-pinyin") }
-    @Test fun nineKeyOnTabletKeepsExactNavigationBounds() { mount("t9_pinyin", width = 1000); verifyTriangle("中文", "tablet-t9") }
-    @Test fun strokeKeepsExactNavigationBounds() { mount("stroke"); verifyTriangle("中文", "stroke") }
+    @Test fun nineKeyOnTabletUsesDirectPeerNavigation() { mount("t9_pinyin", width = 1000); verifyTriangle("中文", "tablet-t9") }
+    @Test fun strokeUsesDirectPeerNavigation() { mount("stroke"); verifyTriangle("中文", "stroke") }
     @Test fun splitKeyboardKeepsTheTwoSlotsAtTheLeftEdge() { mount("cayboard_pinyin", true, 1000, true); verifyTriangle("ABC", "split") }
-    @Test fun floatingKeyboardKeepsItsSlotCoordinates() { mount("cayboard_pinyin", false, 1000, floating = true); verifyTriangle("中文", "floating") }
+    @Test fun floatingKeyboardUsesDirectPeerNavigation() { mount("cayboard_pinyin", false, 1000, floating = true); verifyTriangle("中文", "floating") }
     @Test fun japanese26ReturnsToJapanese() { mount("jaroomaji"); verifyTriangle("あいう", "japanese26") }
 
     @Test fun japaneseFlickKeepsItsKeysAndOpensCommonSymbolsInOneTap() {
@@ -288,8 +290,7 @@ class ModeNavigationTest {
         val first = rule.onNodeWithTag("handwriting-key:symbol", true).fetchSemanticsNode().boundsInRoot
         val second = rule.onNodeWithTag("handwriting-key:number", true).fetchSemanticsNode().boundsInRoot
         tapAt(first)
-        same(first, bounds(1)); same(second, bounds(2))
-        tapAt(first)
+        tapAt(bounds(1))
         rule.onNodeWithTag("handwriting-canvas", true).assertIsDisplayed()
         tapAt(second)
         assertNumericNavigationColumns()

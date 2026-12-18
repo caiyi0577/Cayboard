@@ -243,17 +243,24 @@ fun KeyboardLayout(
     val geometryOverride = remember(cfgVer, uiState.currentSchemaId, isAsciiMode) {
         KeysConfigHelper.letterGeometryOverride(uiState.currentSchemaId, isAsciiMode)
     }
+    val englishKeyboard = isAsciiMode || uiState.inputProfile.language ==
+        com.cayboard.settings.InputLanguage.ENGLISH
+    val bottom = letterKeyboardBottomRow(keyRows, fourteenKey || zhuyin,
+        compactEnglish = englishKeyboard && !splitKeyboard && letterLayout == null)
+    val englishHomeSpans = if (bottom == QwertyBottomRowWeights.English && geometryOverride == null)
+        listOf(bottom.mode, 1f, 1f, 1f, 1f, 1f, 1f, 1f, bottom.enter) else null
     val overrideRowInset = geometryOverride?.middleRowInset?.let { cells ->
         (cells * firstRowCellDp(splitCellDp, letterKeyboardColumns(keyRows, fourteenKey),
             keyRows.firstOrNull().orEmpty(), weighted = fourteenKey || letterLayout != null)).dp
     }
-    val standardRowInset = overrideRowInset ?: letterRowGeometry?.middleRowInsetDp?.dp
-    val standardRowEndInset = overrideRowInset ?: letterRowGeometry?.middleRowEndInsetDp?.dp
+    val standardRowInset = if (englishHomeSpans != null) 0.dp else overrideRowInset ?: letterRowGeometry?.middleRowInsetDp?.dp
+    val standardRowEndInset = if (englishHomeSpans != null) 0.dp else overrideRowInset ?: letterRowGeometry?.middleRowEndInsetDp?.dp
     // geometry.shift_key：关掉时第三行不放 Shift（份数按 0 算），写了 weight 按它；默认照旧。
     val shiftKeyShown = geometryOverride?.shiftKeyEnabled != false
-    val frameSideKeyWeight = letterRowGeometry?.outerKeyWeight ?: 1.4f
+    val frameSideKeyWeight = if (englishHomeSpans != null) bottom.mode else letterRowGeometry?.outerKeyWeight ?: 1.4f
     val letterSideKeyWeight = if (!shiftKeyShown) 0f else geometryOverride?.shiftKeyWeight ?: frameSideKeyWeight
-    val letterDeleteKeyWeight = geometryOverride?.deleteKeyWeight ?: letterRowGeometry?.deleteKeyWeight ?: 1.4f
+    val letterDeleteKeyWeight = if (englishHomeSpans != null) bottom.enter
+        else geometryOverride?.deleteKeyWeight ?: letterRowGeometry?.deleteKeyWeight ?: 1.4f
     val letterBottomWeight = letterRowGeometry?.bottomLetterWeight ?: 7f
     val splitWeighted = letterLayout != null || fourteenKey
     val baseRow1 = keyRows.getOrElse(1) { listOf("a", "s", "d", "f", "g", "h", "j", "k", "l") }
@@ -611,7 +618,7 @@ fun KeyboardLayout(
                         ) {
                             DummyKeyboardRow(
                                 keys = renderRows.getOrNull(1).orEmpty(),
-                                keySpans = renderSpans?.getOrNull(1),
+                                keySpans = englishHomeSpans ?: renderSpans?.getOrNull(1),
                                 weightedLetters = LocalCustomLayout.current != null || fourteenKey,
                                 keyBackgroundColor = keyBackgroundColor.copy(alpha = 0.5f),
                                 keyboardBackgroundColor = keyboardBackgroundColor,
@@ -628,7 +635,7 @@ fun KeyboardLayout(
                                 row1Inset.value, (standardRowEndInset ?: row1Inset).value)
                             KeyboardRowWithConfig(
                                 keys = row1,
-                                keySpans = renderSpans?.getOrNull(1),
+                                keySpans = englishHomeSpans ?: renderSpans?.getOrNull(1),
                                 onKeyPress = onKeyPress,
                                 config = KeyboardRowConfig(
                                     keyBackgroundColor = keyBackgroundColor,
@@ -923,13 +930,8 @@ fun KeyboardLayout(
                         Spacer(Modifier.height(honeycombOverhang))
                     }
 
-                    // 底排保留共用权重及逗号/地球等宽；宽屏实体字母错位不移动底排。
-                    // 注音的底排同 26 键的比例（首行 11 键不是旧式布局）。
-                    val bottom = letterKeyboardBottomRow(keyRows, fourteenKey || zhuyin)
                     // 空格左侧逗号、右侧句号；只开逗号时沿用原配置的逗号键。
                     val bottomPrefs = LocalKeyboardInputPreferences.current
-                    val englishKeyboard = isAsciiMode || uiState.inputProfile.language ==
-                        com.cayboard.settings.InputLanguage.ENGLISH
                     val commaOnLeft = bottomPrefs.qwertyCommaKey
                     val periodOnRight = bottomPrefs.qwertyPeriodKey
                     val punctuationFull = LocalKeyboardPunctuation.current?.full ?: !isAsciiMode
@@ -983,7 +985,7 @@ fun KeyboardLayout(
                         if (isVoiceMode && !isVoiceSticky) {
                             DummyKeyButton(
                                 backgroundColor = specialKeyBackgroundColor.copy(alpha = 0.5f),
-                                modifier = Modifier.weight(bottom.mode * 2)
+                                modifier = Modifier.weight(bottom.leftControls)
                             )
                             if (commaOnLeft) DummyKeyButton(
                                 backgroundColor = specialKeyBackgroundColor.copy(alpha = 0.5f),
@@ -998,7 +1000,7 @@ fun KeyboardLayout(
                                         onClick = { onKeyPress("ime_switch") },
                                         backgroundColor = specialKeyBackgroundColor,
                                         iconColor = specialKeyTextColor,
-                                        modifier = Modifier.weight(bottom.mode).testTag("mode-slot-$slot"),
+                                        modifier = Modifier.weight(bottom.secondMode).testTag("mode-slot-$slot"),
                                         onPress = { onKeyPressDown?.invoke("ime_switch") },
                                         onRelease = { onKeyRelease?.invoke("ime_switch") },
                                         shadowEnabled = shadowEnabled,
@@ -1137,7 +1139,7 @@ fun KeyboardLayout(
 
                         // 分体时空格在中线处分成左右两块，两块都是完整的空格键。
                         val spaceParts = if (splitKeyboard) SplitKeyboardGeometry.spaceSplit(bottom, bottomSpaceWeight,
-                            bottom.mode * 2f + if (commaOnLeft) bottom.punctuation else 0f).toList()
+                            bottom.leftControls + if (commaOnLeft) bottom.punctuation else 0f).toList()
                             else listOf(bottomSpaceWeight)
                         spaceParts.forEachIndexed { part, spaceWeight ->
                             if (part > 0) SplitGapSpacer(3, splitGapDp)

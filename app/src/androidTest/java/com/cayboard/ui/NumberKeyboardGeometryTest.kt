@@ -52,9 +52,9 @@ class NumberKeyboardGeometryTest {
         for (size in listOf(280 to 180, 360 to 260, 360 to 600, 800 to 420))
             for (explicit in listOf(false, true)) {
                 rule.runOnIdle { window = size; custom = explicit; floating = size.first == 280; numbers = false }
-                val before = listOf("mode-slot-1", "mode-slot-2", "t9-delete-key").map(::bounds)
+                val before = listOf("mode-slot-1", "space-key", "mode-slot-2", "t9-delete-key").map(::bounds)
                 rule.runOnIdle { numbers = true }
-                val after = listOf("mode-slot-1", "mode-slot-2", "number-delete-key").map(::bounds)
+                val after = listOf("mode-slot-1", "number-zero", "number-dot-key", "number-delete-key").map(::bounds)
                 before.zip(after).forEach { (a, b) ->
                     assertEquals(a.left, b.left, 1f); assertEquals(a.top, b.top, 1f)
                     assertEquals(a.right, b.right, 1f); assertEquals(a.bottom, b.bottom, 1f)

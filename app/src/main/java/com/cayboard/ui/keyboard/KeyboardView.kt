@@ -1337,7 +1337,8 @@ fun KeyboardView(
                         candidateQwertyGeometry(custom?.typingRows() ?: KeysConfigHelper.getKeyRows(state.currentSchemaId, ascii),
                             fourteenKey = !ascii && state.inputProfile.layout == com.cayboard.settings.InputLayout.MERGED14,
                             custom = custom != null,
-                            split = inputPreferences.splitKeyboardEnabled && supportsSplitKeyboard(state.currentSchemaId, ascii))
+                            split = inputPreferences.splitKeyboardEnabled && supportsSplitKeyboard(state.currentSchemaId, ascii),
+                            english = ascii || state.inputProfile.language == com.cayboard.settings.InputLanguage.ENGLISH)
                     }
                 }
                 val barAssociationCount = visibleBarAssociations.size
