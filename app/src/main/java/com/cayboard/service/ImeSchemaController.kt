@@ -321,6 +321,7 @@ internal class ImeSchemaController(private val service: CayboardInputMethodServi
         // 设置已经开着时也不停在上次那一页（11-03 平板）。
         try {
             service.startActivity(settingsActivityIntent(service, route ?: com.cayboard.ui.settings.SettingsRoutes.Main))
+            service.requestHideSelf(0)
         } catch (e: Exception) {
             FileLogger.e(CayboardInputMethodService.TAG, "Failed to open settings", e)
         }

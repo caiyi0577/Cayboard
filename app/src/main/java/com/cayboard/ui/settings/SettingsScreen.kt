@@ -7,6 +7,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.navigation.NavType
@@ -27,6 +28,7 @@ fun SettingsScreen(
     navigationRequest: SettingsNavigationRequest? = null,
 ) {
     val navController = rememberNavController()
+    val focusManager = LocalFocusManager.current
     val startDestination = if (initialRoute == "manage_dict") SettingsRoutes.Main
     else if (initialRoute == "schema") SettingsRoutes.Schema
     else SettingsRoutes.Main
@@ -50,6 +52,7 @@ fun SettingsScreen(
             else -> request.route
         }
         if (destination == SettingsRoutes.Main) {
+            focusManager.clearFocus(force = true)
             // 冷启动直接进了方案、词库时起始页不是首页：换成首页，不停在那一页。
             if (navController.graph.startDestinationRoute == SettingsRoutes.Main) {
                 navController.popBackStack(navController.graph.startDestinationId, inclusive = false)
