@@ -43,6 +43,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.hypot
 import com.cayboard.ui.theme.VisualStyles
+import com.cayboard.ui.settings.LucideSettingIcons
+import com.cayboard.ui.settings.lucideIcon
 
 private data class EditorKeyShadow(
     val enabled: Boolean = true,
@@ -136,10 +138,10 @@ fun EditKeyboardLayout(
                         "line_end" -> Icons.Default.KeyboardDoubleArrowRight to "行尾"
                         "home" -> Icons.Default.FirstPage to "段首"
                         "end" -> Icons.Default.LastPage to "段尾"
-                        "up" -> Icons.Default.KeyboardArrowUp to "向上"
-                        "down" -> Icons.Default.KeyboardArrowDown to "向下"
-                        "left" -> Icons.Default.KeyboardArrowLeft to "向左"
-                        "right" -> Icons.Default.KeyboardArrowRight to "向右"
+                        "up" -> lucideIcon(LucideSettingIcons.CHEVRON_UP) to "向上"
+                        "down" -> lucideIcon(LucideSettingIcons.CHEVRON_DOWN) to "向下"
+                        "left" -> lucideIcon(LucideSettingIcons.CHEVRON_LEFT) to "向左"
+                        "right" -> lucideIcon(LucideSettingIcons.CHEVRON_RIGHT) to "向右"
                         "delete" -> Icons.AutoMirrored.Filled.KeyboardReturn to "删除"
                         "enter" -> actionKeyIcon(enterKeyText) to enterKeyText
                         "select_all" -> Icons.Default.SelectAll to "全选"
@@ -151,7 +153,14 @@ fun EditKeyboardLayout(
                         "delete" -> LocalFunctionKeyColors.current
                         else -> null
                     }
-                    EditorActionKey(icon, label, {
+                    val arrowIcon = when (command) {
+                        "up" -> lucideIcon(LucideSettingIcons.CHEVRON_UP)
+                        "down" -> lucideIcon(LucideSettingIcons.CHEVRON_DOWN)
+                        "left" -> lucideIcon(LucideSettingIcons.CHEVRON_LEFT)
+                        "right" -> lucideIcon(LucideSettingIcons.CHEVRON_RIGHT)
+                        else -> icon
+                    }
+                    EditorActionKey(arrowIcon, label, {
                         when {
                             command == "select" -> {
                                 selecting = !selecting

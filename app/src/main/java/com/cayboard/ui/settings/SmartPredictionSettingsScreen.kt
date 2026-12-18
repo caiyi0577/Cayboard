@@ -132,7 +132,7 @@ fun SmartPredictionSettingsContent(
                     }
                     Column { SettingsSection(title = "联想行为", content = {
                         SettingsToggleItem(
-                            icon = lucideIcon(LucideSettingIcons.KEYBOARD),
+                            icon = lucideIcon(LucideSettingIcons.CLIPBOARD_CHECK),
                             title = "物理键盘关闭联想",
                             subtitle = "连接物理键盘时，文字上屏后不再联想下一个词",
                             checked = hardwareAssociationDisabled,
@@ -143,7 +143,7 @@ fun SmartPredictionSettingsContent(
                         )
                         HorizontalDivider()
                         SettingsToggleItem(
-                            icon = lucideIcon(LucideSettingIcons.SPARKLES),
+                            icon = lucideIcon(LucideSettingIcons.BRAIN),
                             title = "空格上屏联想候选",
                             subtitle = "有联想词时，按空格上屏第一个",
                             checked = spaceCommitEnabled,

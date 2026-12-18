@@ -43,24 +43,24 @@ fun ToolbarButtonIcon(
             GlyphIcon(if (active) "繁" else "简", iconTint, modifier, contentDescription ?: item.stateLabel(active))
         } else {
             val resource = when (item.button) {
-                com.cayboard.keyboard.ToolbarButton.EMOJI -> R.drawable.lucide_smile
-                com.cayboard.keyboard.ToolbarButton.CLIPBOARD -> R.drawable.lucide_clipboard
+                com.cayboard.keyboard.ToolbarButton.EMOJI -> R.drawable.lucide_face_slightly_smiling
+                com.cayboard.keyboard.ToolbarButton.CLIPBOARD -> R.drawable.lucide_clipboard_pen_line
                 com.cayboard.keyboard.ToolbarButton.SCHEMA -> R.drawable.lucide_keyboard
                 com.cayboard.keyboard.ToolbarButton.TRANSLATE -> R.drawable.lucide_languages
                 com.cayboard.keyboard.ToolbarButton.VOICE -> R.drawable.lucide_mic
                 com.cayboard.keyboard.ToolbarButton.SETTINGS -> R.drawable.lucide_settings
-                com.cayboard.keyboard.ToolbarButton.FLOAT -> R.drawable.lucide_square_dimensions
+                com.cayboard.keyboard.ToolbarButton.FLOAT -> R.drawable.lucide_square_arrow_up
                 com.cayboard.keyboard.ToolbarButton.HANDWRITING_LOOKUP -> R.drawable.lucide_pen_line
-                com.cayboard.keyboard.ToolbarButton.SYMBOL -> R.drawable.lucide_omega
+                com.cayboard.keyboard.ToolbarButton.SYMBOL -> R.drawable.lucide_asterism
                 com.cayboard.keyboard.ToolbarButton.SOUND -> R.drawable.lucide_volume_2
                 com.cayboard.keyboard.ToolbarButton.FLOATING -> R.drawable.lucide_picture_in_picture_2
                 com.cayboard.keyboard.ToolbarButton.ARRANGE -> R.drawable.lucide_grid_2x2
                 com.cayboard.keyboard.ToolbarButton.EDIT -> R.drawable.lucide_edit_box
                 com.cayboard.keyboard.ToolbarButton.FOURTEEN_SWIPE -> R.drawable.lucide_swipe
-                com.cayboard.keyboard.ToolbarButton.VIBRATION -> R.drawable.lucide_activity
+                com.cayboard.keyboard.ToolbarButton.VIBRATION -> R.drawable.lucide_square_activity
                 com.cayboard.keyboard.ToolbarButton.FULL_SHAPE ->
                     if (active) R.drawable.lucide_full_circle else R.drawable.lucide_half_circle
-                com.cayboard.keyboard.ToolbarButton.TRADITIONAL -> R.drawable.lucide_languages
+                com.cayboard.keyboard.ToolbarButton.TRADITIONAL -> R.drawable.lucide_globe_code
                 else -> null
             }
             Box(
@@ -74,7 +74,7 @@ fun ToolbarButtonIcon(
                         painter = painterResource(resource),
                         contentDescription = null,
                         tint = iconTint,
-                        modifier = Modifier.size(21.dp),
+                        modifier = Modifier.size(18.dp),
                     )
                 } else {
                     Icon(
@@ -82,7 +82,7 @@ fun ToolbarButtonIcon(
                             com.cayboard.keyboard.FullWidthIcon else item.button.icon,
                         contentDescription = null,
                         tint = iconTint,
-                        modifier = Modifier.size(21.dp),
+                        modifier = Modifier.size(18.dp),
                     )
                 }
             }

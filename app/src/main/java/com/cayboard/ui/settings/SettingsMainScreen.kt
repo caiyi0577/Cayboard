@@ -142,7 +142,7 @@ fun SettingsMainContent(
                         color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
                     )
                     SettingsItem(
-                        icon = lucideIcon(LucideSettingIcons.CHECK_CIRCLE),
+                        icon = lucideIcon(LucideSettingIcons.KEYBOARD),
                         title = stringResource(R.string.item_select_ime_title), searchKey = "选择输入法",
                         subtitle = stringResource(R.string.item_select_ime_summary),
                         status = if (entryStatus.imeSelected) stringResource(R.string.status_set) else stringResource(R.string.status_not_set),
@@ -164,7 +164,7 @@ fun SettingsMainContent(
                         color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
                     )
                     SettingsItem(
-                        icon = lucideIcon(LucideSettingIcons.KEYBOARD),
+                        icon = lucideIcon(LucideSettingIcons.PANELS_TOP_LEFT),
                         title = stringResource(R.string.item_layouts_title), searchKey = "键盘布局",
                         subtitle = stringResource(R.string.item_layouts_summary),
                         onClick = onNavigateToLayoutDisplay,
@@ -195,7 +195,7 @@ fun SettingsMainContent(
                         color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 
                     SettingsItem(
-                        icon = lucideIcon(LucideSettingIcons.SPARKLES),
+                        icon = lucideIcon(LucideSettingIcons.BRAIN),
                         title = stringResource(R.string.item_prediction_title), searchKey = "智能联想",
                         subtitle = stringResource(R.string.item_prediction_summary),
                         onClick = onNavigateToSmartPrediction,

@@ -72,7 +72,7 @@ internal val LocalSettingsShowIcons = compositionLocalOf { false }
 internal fun lucideIcon(@DrawableRes resource: Int): ImageVector = ImageVector.vectorResource(resource)
 
 internal object LucideSettingIcons {
-    const val SMILE = R.drawable.lucide_smile
+    const val SMILE = R.drawable.lucide_face_slightly_smiling
     const val SQUARE_PEN = R.drawable.lucide_square_pen
     const val SWIPE = R.drawable.lucide_swipe
     const val EXPAND = R.drawable.lucide_expand
@@ -98,8 +98,9 @@ internal object LucideSettingIcons {
     const val ALPHABET = R.drawable.lucide_alphabet
     const val MESSAGE = R.drawable.lucide_message
     const val KEY = R.drawable.lucide_key
-    const val CLIPBOARD = R.drawable.lucide_clipboard
+    const val CLIPBOARD = R.drawable.lucide_clipboard_pen_line
     const val KEYBOARD = R.drawable.lucide_keyboard
+    const val GLOBE_CODE = R.drawable.lucide_globe_code
     const val LANGUAGES = R.drawable.lucide_languages
     const val BOOK = R.drawable.lucide_book_open
     const val GLOBE = R.drawable.lucide_globe
@@ -112,12 +113,29 @@ internal object LucideSettingIcons {
     const val VOLUME = R.drawable.lucide_volume_2
     const val FLOATING = R.drawable.lucide_picture_in_picture_2
     const val ARRANGE = R.drawable.lucide_panels_top_left
+    const val PANELS_TOP_LEFT = R.drawable.lucide_panels_top_left
     const val GRID = R.drawable.lucide_grid_2x2
     const val INFO = R.drawable.lucide_info
     const val CLOUD = R.drawable.lucide_cloud_upload
     const val SPARKLES = R.drawable.lucide_sparkles
-    const val WAVEFORM = R.drawable.lucide_activity
+    const val WAVEFORM = R.drawable.lucide_square_activity
     const val TABLE = R.drawable.lucide_table_2
+    const val BRAIN = R.drawable.lucide_brain
+    const val CLIPBOARD_CHECK = R.drawable.lucide_clipboard_check
+    const val BOOK_A = R.drawable.lucide_book_a
+    const val ASTERISK = R.drawable.lucide_asterisk
+    const val ASTERISM = R.drawable.lucide_asterism
+    const val CLIPBOARD_PEN_LINE = R.drawable.lucide_clipboard_pen_line
+    const val SQUARE_ARROW_UP = R.drawable.lucide_square_arrow_up
+    const val ACTIVITY = R.drawable.lucide_activity
+    const val NUMBERS = R.drawable.lucide_numbers
+    const val VOLUME_2 = R.drawable.lucide_volume_2
+    const val BOOK_A_DICT = R.drawable.lucide_book_a
+    const val HAND = R.drawable.lucide_hand
+    const val CHEVRON_UP = R.drawable.lucide_chevron_up
+    const val CHEVRON_DOWN = R.drawable.lucide_chevron_down
+    const val CHEVRON_LEFT = R.drawable.lucide_chevron_left
+    const val CHEVRON_RIGHT = R.drawable.lucide_chevron_right
 }
 
 
@@ -227,8 +245,8 @@ fun SettingsItem(
         // 图标圆角背景
         if (showIcons) Box(
             modifier = Modifier
-                .size(40.dp)
-                .clip(RoundedCornerShape(10.dp))
+                .size(36.dp)
+                .clip(RoundedCornerShape(9.dp))
                 .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
             contentAlignment = Alignment.Center
         ) {
@@ -236,7 +254,7 @@ fun SettingsItem(
                 imageVector = icon,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(22.dp)
+                modifier = Modifier.size(20.dp)
             )
         }
         if (showIcons) Spacer(modifier = Modifier.width(16.dp))
@@ -316,8 +334,8 @@ fun SettingsToggleItem(
     ) {
         if (showIcons) Box(
             modifier = Modifier
-                .size(40.dp)
-                .clip(RoundedCornerShape(10.dp))
+                .size(36.dp)
+                .clip(RoundedCornerShape(9.dp))
                 .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
             contentAlignment = Alignment.Center
         ) {
@@ -325,7 +343,7 @@ fun SettingsToggleItem(
                 imageVector = icon,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(22.dp)
+                modifier = Modifier.size(20.dp)
             )
         }
         if (showIcons) Spacer(modifier = Modifier.width(16.dp))

@@ -13,7 +13,7 @@ internal fun ClipboardPasteSettings() {
     var closeAfterPaste by remember { mutableStateOf(clipboardClosesAfterPaste(prefs)) }
     SettingsSection(title = "粘贴", content = {
         SettingsToggleItem(
-            icon = lucideIcon(LucideSettingIcons.CLIPBOARD),
+            icon = lucideIcon(LucideSettingIcons.CLIPBOARD_CHECK),
             title = "上屏后自动关闭剪贴板",
             subtitle = "关掉后留在剪贴板里，可以连续贴多条",
             checked = closeAfterPaste,

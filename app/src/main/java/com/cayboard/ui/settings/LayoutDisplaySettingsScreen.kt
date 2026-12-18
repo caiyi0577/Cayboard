@@ -244,7 +244,7 @@ private fun LayoutDisplayPage(
                     HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                     // 数字行（默认开）：点开关打开，点这一行进「按键符号 → 数字行」改键和顺序。
                     val numberRow = com.cayboard.ui.keyboard.rememberKeyboardInputPreferences().numberRow
-                    SettingsToggleItem(lucideIcon(LucideSettingIcons.HASH), "数字行",
+                    SettingsToggleItem(lucideIcon(LucideSettingIcons.NUMBERS), "数字行",
                         "26 键、14 键字母上方加一排数字，键盘总高度不变、字母键变矮。点这一行改每个键和顺序。",
                         checked = numberRow, onCheckedChange = { SettingsPreferences.setNumberRowEnabled(context, it) },
                         onClick = { com.cayboard.ui.keyboard.openSideSymbolEditor(context,

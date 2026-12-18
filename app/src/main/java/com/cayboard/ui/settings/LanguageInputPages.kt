@@ -66,7 +66,7 @@ private fun ChineseOutputSection() {
                 checked = input.cylmLongAlternative, onCheckedChange = { input.copy(cylmLongAlternative = it).save(context) })
             HorizontalDivider()
         }
-        SettingsToggleItem(lucideIcon(LucideSettingIcons.TYPE), "繁体输出",
+        SettingsToggleItem(lucideIcon(LucideSettingIcons.GLOBE_CODE), "繁体输出",
             "拼音、双拼、仓颉和注音的候选与上屏使用繁体字。",
             checked = input.traditionalOutput, onCheckedChange = { input.copy(traditionalOutput = it).save(context) },
             costItem = com.cayboard.settings.PerformanceCosts.Item.TRADITIONAL)
