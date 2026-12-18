@@ -14,6 +14,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import com.cayboard.keyboard.KeyboardPanelLaunch
 import com.cayboard.settings.HardwareKeyboardPreferences
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -26,9 +27,13 @@ fun HardwareKeyboardSettingsContent(onBack: () -> Unit) {
         options = HardwareKeyboardPreferences.read(context)
     }
     KeyboardSettingsScaffold("物理键盘", onBack, preview = true,
-        example = com.cayboard.keyboard.KeyboardPanelLaunch.Example.Hardware) { modifier ->
+        example = if (options.useScreenKeyboard) KeyboardPanelLaunch.Example.Candidates
+            else KeyboardPanelLaunch.Example.Hardware) { modifier ->
         Column(modifier.settingsVerticalScroll()
             .padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            HardwareOption("使用屏幕键盘", "用完整键盘替代浮窗，数字键仍可选词", options.useScreenKeyboard) {
+                save("use_screen_keyboard", it)
+            }
             Text("语言切换", style = MaterialTheme.typography.titleMedium)
             HardwareOption("Ctrl + 空格", "按已启用语言的顺序循环切换，不输入空格", options.ctrlSpace) { save("ctrl_space", it) }
             HardwareOption("单独轻按 Shift", "当前非英语语言与英语互切；半秒内松开，与其他按键组合时不切换", options.shiftTap) { save("shift_tap", it) }
@@ -50,6 +55,10 @@ fun HardwareKeyboardSettingsContent(onBack: () -> Unit) {
                 save("page_comma_period", it)
             }
             Text("浮窗", style = MaterialTheme.typography.titleMedium)
+            if (options.useScreenKeyboard) {
+                Text("以下设置在切回浮窗后生效。", style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             HardwareOption("候选跟随光标", "应用提供光标位置时生效；否则显示在底部", options.followCursor) { save("follow_cursor", it) }
             // 联想词只在「智能联想」开着时才有（PredictionManager）；关着时这项没有效果，置灰写明。
             val predictionOn = remember { com.cayboard.settings.SettingsPreferences.isSmartPredictionEnabled(context) }

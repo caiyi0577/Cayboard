@@ -49,6 +49,18 @@ class HardwareKeyboardPreferencesTest {
         assertEquals(HardwareKeyboardOptions(associationInWindow = true), HardwareKeyboardPreferences.read(context))
     }
 
+    @Test fun screenKeyboardIsOptInAndKeepsFloatingAndShortcutChoices() {
+        HardwareKeyboardPreferences.set(context, "follow_cursor", false)
+        HardwareKeyboardPreferences.set(context, "association_in_window", true)
+        val before = HardwareKeyboardPreferences.read(context)
+        assertFalse(before.useScreenKeyboard)
+        HardwareKeyboardPreferences.set(context, "use_screen_keyboard", true)
+        assertEquals(true, values["hardware_keyboard_use_screen_keyboard"])
+        assertEquals(before.copy(useScreenKeyboard = true), HardwareKeyboardPreferences.read(context))
+        HardwareKeyboardPreferences.set(context, "use_screen_keyboard", false)
+        assertEquals(before, HardwareKeyboardPreferences.read(context))
+    }
+
     @Test fun gamePassthroughIsOffByDefaultAndPersists() {
         assertFalse(HardwareKeyboardPreferences.read(context).gamePassthrough)
         HardwareKeyboardPreferences.set(context, "game_passthrough", true)

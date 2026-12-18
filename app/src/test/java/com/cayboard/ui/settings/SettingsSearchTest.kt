@@ -16,6 +16,14 @@ class SettingsSearchTest {
         }
     }
 
+    @Test fun screenKeyboardSearchOpensThePhysicalKeyboardSwitch() {
+        for (query in listOf("屏幕键盘", "软键盘", "蓝牙键盘 浮窗", "数字键选词")) {
+            assertTrue(query, searchSettings(query).any {
+                it.target == SettingsRoutes.HardwareKeyboard && it.anchor == "使用屏幕键盘"
+            })
+        }
+    }
+
     @Test fun everydayWordsFindTheSwitch() {
         // 用户以为九键长按坏了：搜“长按”要能找到九键拂动。
         assertTrue("拂动选字母" in titles("长按"))

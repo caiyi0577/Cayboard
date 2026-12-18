@@ -17,6 +17,7 @@ data class HardwareKeyboardOptions(
     val gamePassthrough: Boolean = false,
     /** 工具快捷键（Ctrl+. / Ctrl+回车 / Alt+V / Alt+H）。关掉后这些组合键交给应用。默认开。 */
     val toolShortcuts: Boolean = true,
+    val useScreenKeyboard: Boolean = false,
 )
 
 object HardwareKeyboardPreferences {
@@ -36,12 +37,13 @@ object HardwareKeyboardPreferences {
             associationInWindow = p.getBoolean(PREFIX + "association_in_window", false),
             gamePassthrough = p.getBoolean(PREFIX + "game_passthrough", false),
             toolShortcuts = p.getBoolean(PREFIX + "tool_shortcuts", true),
+            useScreenKeyboard = p.getBoolean(PREFIX + "use_screen_keyboard", false),
         )
     }
     fun set(context: Context, key: String, enabled: Boolean) {
         require(key in setOf("ctrl_space", "shift_tap", "follow_cursor", "avoid_editor",
             "page_minus_equals", "page_brackets", "page_comma_period", "association_in_window",
-            "game_passthrough", "tool_shortcuts"))
+            "game_passthrough", "tool_shortcuts", "use_screen_keyboard"))
         SettingsPreferences.getPrefsPublic(context).edit().putBoolean(PREFIX + key, enabled).apply()
     }
 }

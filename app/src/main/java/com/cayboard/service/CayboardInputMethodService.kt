@@ -779,12 +779,23 @@ class CayboardInputMethodService : InputMethodService(), LifecycleOwner, SavedSt
         )
     }
     
+    private fun refreshHardwareKeyboardOptions() {
+        val options = com.cayboard.settings.HardwareKeyboardPreferences.read(this)
+        uiState.value = uiState.value.copy(hardwareOptions = options)
+        hardwareKeyboardDisplay = hardwareKeyboardDisplay.withScreenKeyboardPreference(options.useScreenKeyboard)
+    }
+
     private fun registerSharedPrefsListener() {
         val prefs = SettingsPreferences.getPrefsPublic(this)
         inputEngine.doublePinyinKeysPreedit = com.cayboard.settings.SpellingPatches.doublePinyinRawPreedit(this)
         sharedPrefsListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
             if (key?.startsWith(com.cayboard.settings.HardwareKeyboardPreferences.PREFIX) == true) {
-                uiState.value = uiState.value.copy(hardwareOptions = com.cayboard.settings.HardwareKeyboardPreferences.read(this))
+                val previous = hardwareKeyboardDisplay.useScreenKeyboard
+                refreshHardwareKeyboardOptions()
+                if (previous != hardwareKeyboardDisplay.useScreenKeyboard) {
+                    applyCompactMode()
+                    requestHardwareCursorUpdates()
+                }
             }
             when (key) {
                 SettingsPreferences.KEY_EDGE_TO_EDGE_KEYBOARD, SettingsPreferences.KEY_KEYBOARD_BOTTOM_PADDING_DP,
@@ -2624,8 +2635,7 @@ class CayboardInputMethodService : InputMethodService(), LifecycleOwner, SavedSt
                     return true
                 }
             }
-            // Back to the physical keyboard after expanding the on-screen one: collapse it to the
-            // toolbar on the first typed character, so it stops covering the app.
+            // Only a temporary expansion from the toolbar collapses on physical typing.
             if (hardwareKeyboardDisplay.screenKeyboardRequested && !clipboardOpen &&
                 keyCodeToKey(keyCode, e.isShiftPressed) != null && keyCode != KeyEvent.KEYCODE_SPACE) {
                 collapseScreenKeyboardToHardwareToolbar()
@@ -2893,6 +2903,7 @@ class CayboardInputMethodService : InputMethodService(), LifecycleOwner, SavedSt
             settingsArrangeBounds = null
         }
         // 宿主在打拼音时重启了同一个输入框（QQ 留言板等每改一次字就重设文字）：编码原样还在就接着打。
+        refreshHardwareKeyboardOptions()
         val resumingAfterLock = lockCompositionSuspended
         if (resumeCompositionAfterRestart(attribute, restarting, resumingAfterLock)) {
             lockCompositionSuspended = false
@@ -2933,7 +2944,6 @@ class CayboardInputMethodService : InputMethodService(), LifecycleOwner, SavedSt
         com.cayboard.gloss.CandidateGlossary.t9NextHeld.value = false
         clipboardRestoreCompact = false
         microphoneRestoreCompact = false
-        uiState.value = uiState.value.copy(hardwareOptions = com.cayboard.settings.HardwareKeyboardPreferences.read(this))
         // A hardware keyboard can switch editors without starting the soft input view.
         // Never keep the previous editor's position while waiting for this connection.
         uiState.value = uiState.value.copy(cursorAnchor = null, editorBounds = null)
@@ -4017,6 +4027,7 @@ class CayboardInputMethodService : InputMethodService(), LifecycleOwner, SavedSt
         englishEditorReadCapability.clear()
         uiState.value = uiState.value.copy(cursorAnchor = null, editorBounds = null)
         updateHardwareKeyboardConnection()
+        applyCompactMode()
         requestHardwareCursorUpdates()
         updateEnterKeyText(attribute)
         // 只记长度与位置，不记文字内容。
