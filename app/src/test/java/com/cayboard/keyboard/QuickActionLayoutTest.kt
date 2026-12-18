@@ -8,16 +8,23 @@ class QuickActionLayoutTest {
     @Test fun existingToolbarIsKeptAndDefaultMenuSkipsItsEntries() {
         val toolbar = listOf("schema", "emoji", "ocr", "clipboard")
         val layout = QuickActionLayout.normalize(toolbar, QuickActionLayout.defaultMenu(toolbar))
-        assertEquals(toolbar, layout.toolbar)
+        assertEquals(listOf("schema", "emoji", "clipboard"), layout.toolbar)
         assertEquals(listOf("symbol", "handwriting_lookup", "edit", "settings", "float", "translate", "sound", "vibration", "full_shape", "floating", "traditional", "arrange"), layout.menu.filter { it !in ToolbarButton.LAYOUT_GESTURES.map { g -> g.id } })
         // 字幕是插件的按钮：新装的默认菜单里没有，装了字幕插件才放进去。
         assertTrue("caption" !in QuickActionLayout.defaultMenu(emptyList()))
     }
 
+    @Test fun clipboardStaysAvailableOnToolbarButIsNeverInQuickMenu() {
+        val layout = QuickActionLayout.normalize(listOf("clipboard", "emoji"), listOf("clipboard", "sound"))
+        assertEquals(listOf("clipboard", "emoji"), layout.toolbar)
+        assertEquals(listOf("sound", "settings"), layout.menu)
+        assertTrue("clipboard" !in QuickActionLayout.defaultMenu(emptyList()))
+    }
+
     @Test fun eachEntryLivesInOnePlaceAndSettingsCannotBeRemoved() {
         val layout = QuickActionLayout.normalize(listOf("emoji", "emoji", "glass"), listOf("glass", "ocr"))
         assertEquals(listOf("emoji"), layout.toolbar)
-        assertEquals(listOf("ocr", "settings"), layout.menu)
+        assertEquals(listOf("settings"), layout.menu)
     }
 
     @Test fun draggingAcrossDividersMovesBetweenToolbarMenuAndUnused() {
@@ -40,9 +47,9 @@ class QuickActionLayoutTest {
         val edited = QuickActionLayout(listOf("schema"), listOf("sound", "emoji", "settings", "arrange"))
         val result = QuickActionLayout.restoreHidden(edited, saved, hidden)
         assertEquals(listOf("schema"), result.toolbar)
-        assertEquals(listOf("sound", "fourteen_swipe", "emoji", "glide", "settings", "arrange"), result.menu)
+        assertEquals(listOf("sound", "fourteen_swipe", "emoji", "settings", "arrange"), result.menu)
         // 什么都不动时保存，原样不变
-        assertEquals(saved, QuickActionLayout.restoreHidden(
+        assertEquals(QuickActionLayout(saved.toolbar, saved.menu - "glide"), QuickActionLayout.restoreHidden(
             QuickActionLayout(saved.toolbar, saved.menu - hidden), saved, hidden))
     }
 

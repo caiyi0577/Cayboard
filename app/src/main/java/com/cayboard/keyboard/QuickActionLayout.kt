@@ -13,6 +13,7 @@ data class QuickActionLayout(val toolbar: List<String>, val menu: List<String>) 
         const val MENU_DIVIDER = "#menu"
         const val UNUSED_DIVIDER = "#unused"
         val PINNED = ToolbarButton.SETTINGS.id
+        private const val TOOLBAR_ONLY_CLIPBOARD = "clipboard"
         /** 2026-10-31 起默认在菜单里的开关；已保存的菜单由 SettingsPreferences 插入一次。 */
         val MENU_TOGGLES_1031 = listOf(ToolbarButton.FLOATING, ToolbarButton.TRADITIONAL)
 
@@ -20,15 +21,17 @@ data class QuickActionLayout(val toolbar: List<String>, val menu: List<String>) 
             // 旧版“固定内容”并入剪贴板：工具栏和菜单都按同一规则改写。
             val bar = ToolbarButton.normalizeIds(toolbar.filter { !it.startsWith("#") })
             val rest = ToolbarButton.normalizeIds(menu.filter { !it.startsWith("#") }).filter { it !in bar }
-            return QuickActionLayout(bar, if (PINNED in bar || PINNED in rest) rest else rest + PINNED)
+            val menuOnly = rest.filterNot { it == TOOLBAR_ONLY_CLIPBOARD }
+            return QuickActionLayout(bar, if (PINNED in bar || PINNED in menuOnly) menuOnly else menuOnly + PINNED)
         }
 
         /** 未保存过菜单时使用默认菜单，但不重复已放在工具栏上的入口；布局手势开关放在“排列”之前。 */
         fun defaultMenu(toolbar: List<String>): List<String> {
-            val base = (ToolbarButton.DEFAULT_MENU - ToolbarButton.ARRANGE).toMutableList()
+            val base = (ToolbarButton.DEFAULT_MENU - ToolbarButton.ARRANGE - ToolbarButton.CLIPBOARD).toMutableList()
             // 悬浮、简繁两个开关也默认放进菜单，紧跟全角/半角（用户 2026-10-31）；简繁只在拼音、双拼、仓颉键盘出现。
             base.addAll(base.indexOf(ToolbarButton.FULL_SHAPE) + 1, MENU_TOGGLES_1031)
-            return (base + ToolbarButton.LAYOUT_GESTURES + ToolbarButton.ARRANGE).map { it.id }.filter { it !in toolbar }
+            return (base + ToolbarButton.LAYOUT_GESTURES + ToolbarButton.ARRANGE).map { it.id }
+                .filter { it !in toolbar && it != TOOLBAR_ONLY_CLIPBOARD }
         }
 
         /**
